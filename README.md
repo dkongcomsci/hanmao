@@ -65,6 +65,20 @@ npm run android   # เปิดบน Android emulator
 
 > รายละเอียดสิ่งที่ SQL แต่ละไฟล์ทำ: [infra/supabase/README.md](infra/supabase/README.md)
 
+### กัน Supabase free tier ไม่ให้ pause
+
+Supabase free tier จะ **auto-pause โปรเจกต์เมื่อไม่มี request เข้ามาเกิน 7 วัน** (ข้อมูลไม่หาย แต่ group mode จะใช้ไม่ได้จนกว่าจะกู้กลับ)
+
+- **โดน pause ไปแล้ว** → Supabase dashboard → เลือกโปรเจกต์ → **Restore project** รอให้ active
+- **กันไม่ให้ pause อีก** → มี GitHub Actions [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml)
+  ยิง request เบา ๆ เข้าโปรเจกต์ทุก 3 วัน (cron) ให้ตัวนับ inactivity ไม่ครบ 7 วัน
+  ต้องตั้ง **repo secrets** 2 ตัวก่อน (GitHub → Settings → Secrets and variables → Actions):
+  `SUPABASE_URL` = ค่าเดียวกับ `EXPO_PUBLIC_SUPABASE_URL` และ `SUPABASE_ANON_KEY` = ค่าเดียวกับ `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+  ทดสอบได้จากหน้า Actions → เลือก workflow → **Run workflow** (job ต้องเขียว) หรือรันมือ: `node --env-file=.env scripts/keepalive.mjs`
+
+  > keep-alive **ป้องกัน**การ pause เท่านั้น ปลุกโปรเจกต์ที่ pause อยู่แล้วไม่ได้ — ต้อง Restore ก่อน
+  > GitHub จะ **ปิด scheduled workflow อัตโนมัติถ้า repo ไม่มี commit เกิน 60 วัน**; ถ้าจะทิ้ง repo ยาว ๆ ใช้ตัวยิงภายนอกแทน (cron-job.org / UptimeRobot — ฟรี ยิง URL เดียวกัน ไม่ผูกกับ commit)
+
 ### ขั้นตอนที่ต้องทำมือ (สรุปให้ครบที่เดียว)
 
 | ต้องทำเมื่อ | ทำอะไร |
@@ -73,6 +87,7 @@ npm run android   # เปิดบน Android emulator
 | อัปเดตโค้ดแล้วมี `patch-NNN` ใหม่ | ไปรัน patch ที่ยังไม่ได้รันใน SQL Editor (ไม่มีระบบ migration อัตโนมัติ) — **ลองบน staging/branch ก่อน: ยังไม่มีไฟล์ SQL ไหนถูกรันกับ Postgres จริง** |
 | จะใช้ **แชร์รูปสรุปบนมือถือ** | rebuild dev client: `npx expo run:ios` / `npx expo run:android` — ใช้ native module (`react-native-view-shot` + `expo-sharing`) จึงไม่ทำงานใน Expo Go ที่ build ไว้ก่อน; **บนเว็บใช้ได้ทันที** |
 | จะใช้ **เช็กพื้นที่ร้าน** | เปิดสิทธิ์ตำแหน่งเมื่อแอปถาม (iOS/Android เท่านั้น — เว็บไม่มีฟีเจอร์นี้) |
+| ไม่อยากให้ Supabase **pause** | ตั้ง repo secrets `SUPABASE_URL` + `SUPABASE_ANON_KEY` ให้ workflow `supabase-keepalive` ยิง keep-alive ทุก 3 วัน (ดูหัวข้อ "กัน Supabase free tier ไม่ให้ pause") |
 
 ## Deploy ขึ้น public ฟรี (Netlify)
 
@@ -130,7 +145,7 @@ tests/unit/          เทส logic ล้วน (สูตรหาร/utils/u
 tests/server/        static server เล็ก ๆ ที่ใช้เสิร์ฟ build ตอนรัน E2E
 docs/                SPEC.md, architecture.md, adr/
 infra/supabase/      schema.sql + patch-NNN-*.sql (ต้องรันเอง) + README ขั้นตอนติดตั้ง
-scripts/             smoke-supabase.mjs (เช็ก backend ก่อนใช้ group mode)
+scripts/             smoke-supabase.mjs (เช็ก backend ก่อนใช้ group mode) + keepalive.mjs (กัน Supabase pause)
 config/              .env.example
 ```
 

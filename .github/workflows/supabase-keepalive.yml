@@ -1,0 +1,42 @@
+# กัน Supabase free tier ไม่ให้ auto-pause (pause เมื่อไม่มี request เกิน 7 วัน)
+# ยิง request เบา ๆ เข้าโปรเจกต์ทุก 3 วัน = นับเป็น activity → ตัวนับ inactivity ไม่ครบ 7 วัน
+#
+# ต้องตั้ง repo secrets 2 ตัวก่อน (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       = ค่าเดียวกับ EXPO_PUBLIC_SUPABASE_URL
+#   SUPABASE_ANON_KEY  = ค่าเดียวกับ EXPO_PUBLIC_SUPABASE_ANON_KEY
+#
+# หมายเหตุ: keep-alive ป้องกันการ pause เท่านั้น "ปลุก" โปรเจกต์ที่ pause อยู่แล้วไม่ได้
+#          ถ้า pause ไปแล้วต้อง Restore เองใน dashboard ก่อน แล้ว workflow นี้ถึงจะเริ่มมีผล
+name: supabase-keepalive
+
+on:
+  schedule:
+    # ทุก 3 วัน ตี 3 UTC — margin ปลอดภัยกว่ารอบ pause 7 วันมาก
+    - cron: '0 3 */3 * *'
+  # กดรันเองได้จากหน้า Actions เพื่อทดสอบ
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL:-}" ] || [ -z "${SUPABASE_ANON_KEY:-}" ]; then
+            echo "✗ ยังไม่ได้ตั้ง repo secrets SUPABASE_URL / SUPABASE_ANON_KEY"
+            exit 1
+          fi
+          # ยิง select เบาสุดจากตาราง groups (มีเสมอ); RLS คืน 0 แถวก็ผ่าน — ขอแค่ HTTP 200
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/groups?select=id&limit=1")
+          echo "HTTP ${status}"
+          case "${status}" in
+            2*) echo "✓ Supabase ตอบสนอง — โปรเจกต์ยัง active" ;;
+            *)  echo "✗ ยิงไม่สำเร็จ (HTTP ${status}) — อาจ pause อยู่หรือ secrets ผิด"; exit 1 ;;
+          esac
