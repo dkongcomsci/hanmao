@@ -744,18 +744,14 @@ export function StoreProvider({ children }: Readonly<{ children: React.ReactNode
         await ensureAuth();
         const client = sb();
         const uid = await currentUid();
-        // claim แบบมีเงื่อนไข: สำเร็จเฉพาะเมื่อยังไม่มีใครถือ หรือเป็นของเราเองอยู่แล้ว
-        // (เงื่อนไขอยู่ใน UPDATE เดียว → สองเครื่องแย่งกัน claim จะสำเร็จแค่คนเดียว)
-        const { data: claimed, error } = await client
+        // เลือกชื่อเดียวกันได้หลายคน: ไม่บล็อกแม้มีเครื่องอื่นผูกชื่อนี้ไว้แล้ว
+        // (ตัวตน "ฉันคือใคร" ของแต่ละเครื่องเก็บ local ผ่าน rememberMe — user_id บน server
+        //  ไม่ใช้ใน RLS/สูตรหาร เป็นแค่ข้อมูลว่ามีคนผูกชื่อนี้ไว้ ให้หน้า join แสดงป้ายเตือน)
+        const { error } = await client
           .from('members')
           .update({ user_id: uid })
-          .eq('id', memberId)
-          .or(`user_id.is.null,user_id.eq.${uid}`)
-          .select('id');
+          .eq('id', memberId);
         if (error) throw error;
-        if (!claimed || claimed.length === 0) {
-          throw new Error('ชื่อนี้มีคนเลือกไปแล้ว เลือกชื่ออื่นหรือเพิ่มชื่อใหม่');
-        }
         rememberMe(memberId);
       },
       joinAsNewMember: async (name, consumes) => {
