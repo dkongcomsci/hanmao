@@ -1,67 +1,32 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { billIssues, computeBill } from '../src/domain/split';
-import { Bill } from '../src/domain/types';
-import { a11y, baht, categoryLabel, Palette, splitModeLabel } from '../src/ui';
+import { baht, categoryLabel, Palette, splitModeLabel } from '../src/ui';
+import { BillWizard } from '../src/ui/BillWizard';
 import { useTheme } from '../src/ui/theme';
 import { useStore } from '../src/data/store';
 
-const CATS: Bill['category'][] = ['food', 'drink', 'mixed'];
-
 export default function Bills() {
-  const { state, addBill } = useStore();
+  const { state } = useStore();
   const { colors: c } = useTheme();
   const s = useMemo(() => makeStyles(c), [c]);
   const router = useRouter();
-  const [name, setName] = useState('');
-  const [cat, setCat] = useState<Bill['category']>('food');
+  // เปิด popup เพิ่มบิลแบบ wizard (แทนฟอร์ม inline เดิม)
+  const [wizardOpen, setWizardOpen] = useState(false);
   // เวลาอ้างอิงเดียวสำหรับทั้ง render (บิลโหมด "หารตามเวลา" ต้องใช้ค่าเดียวกันทุกจุด)
   const now = Date.now();
 
-  const submit = () => {
-    const label = name.trim() || `บิล ${state.bills.length + 1}`;
-    const id = addBill(label, cat);
-    setName('');
-    router.push(`/bill/${id}` as never);
-  };
-
   return (
     <ScrollView style={s.container} contentContainerStyle={s.content}>
-      <View style={s.form}>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="ชื่อบิล เช่น ร้านหมูกระทะ / เบียร์รอบ 2"
-          placeholderTextColor={c.sub}
-          style={s.input}
-          onSubmitEditing={submit}
-          returnKeyType="done"
-          accessibilityLabel="ชื่อบิล"
-          accessibilityHint="ปล่อยว่างได้ ระบบจะตั้งชื่อบิลให้อัตโนมัติ"
-        />
-        <View style={s.chips}>
-          {CATS.map((ct) => (
-            <Pressable
-              key={ct}
-              onPress={() => setCat(ct)}
-              style={[s.chip, cat === ct && s.chipActive]}
-              {...a11y('button', { selected: cat === ct })}
-              accessibilityLabel={`หมวดบิล ${categoryLabel[ct]}`}
-            >
-              <Text style={[s.chipText, cat === ct && s.chipTextActive]}>{categoryLabel[ct]}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Pressable
-          style={s.addBtn}
-          onPress={submit}
-          accessibilityRole="button"
-          accessibilityLabel="เพิ่มบิลใหม่"
-        >
-          <Text style={s.addBtnText}>+ เพิ่มบิล</Text>
-        </Pressable>
-      </View>
+      <Pressable
+        style={s.addBtn}
+        onPress={() => setWizardOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel="เพิ่มบิลใหม่"
+      >
+        <Text style={s.addBtnText}>+ เพิ่มบิล</Text>
+      </Pressable>
 
       {state.bills.length === 0 && (
         <View style={s.emptyBox}>
@@ -70,7 +35,7 @@ export default function Bills() {
           <Text style={s.emptyDesc}>
             {state.members.length === 0
               ? 'เพิ่มสมาชิกที่แท็บ “สมาชิก” ก่อน แล้วค่อยสร้างบิล'
-              : 'พิมพ์ชื่อบิลด้านบนแล้วกด “เพิ่มบิล” เพื่อเริ่ม'}
+              : 'กดปุ่ม “+ เพิ่มบิล” ด้านบนเพื่อเริ่ม'}
           </Text>
         </View>
       )}
@@ -109,6 +74,8 @@ export default function Bills() {
           </Pressable>
         );
       })}
+
+      <BillWizard visible={wizardOpen} onClose={() => setWizardOpen(false)} />
     </ScrollView>
   );
 }
@@ -116,36 +83,6 @@ export default function Bills() {
 const makeStyles = (c: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: c.bg },
   content: { padding: 16, gap: 12 },
-  form: {
-    backgroundColor: c.card,
-    borderRadius: 16,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  input: {
-    backgroundColor: c.cardAlt,
-    color: c.text,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-  },
-  chips: { flexDirection: 'row', gap: 8 },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: c.cardAlt,
-    borderWidth: 1,
-    borderColor: c.border,
-    minHeight: 40,
-    justifyContent: 'center',
-  },
-  chipActive: { backgroundColor: c.primary, borderColor: c.primary },
-  chipText: { color: c.sub, fontSize: 14 },
-  chipTextActive: { color: c.onPrimary, fontWeight: '700' },
   addBtn: {
     backgroundColor: c.primary,
     borderRadius: 10,
@@ -155,7 +92,6 @@ const makeStyles = (c: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   addBtnText: { color: c.onPrimary, fontWeight: '700', fontSize: 16 },
-  empty: { color: c.sub, textAlign: 'center', marginTop: 20 },
   emptyBox: { alignItems: 'center', gap: 6, paddingVertical: 32, paddingHorizontal: 24 },
   emptyIcon: { fontSize: 44 },
   emptyTitle: { color: c.text, fontSize: 16, fontWeight: '700' },

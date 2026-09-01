@@ -3,13 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { billIssues, billMembers, computeBill } from '../../src/domain/split';
 import { Bill, SplitMode } from '../../src/domain/types';
-import { a11y, baht, confirmRemove, consumesLabel, friendlyError, notify, Palette, splitModeLabel } from '../../src/ui';
+import { a11y, baht, categoryLabel, confirmRemove, consumesLabel, friendlyError, notify, Palette, splitModeLabel } from '../../src/ui';
 import { useTheme } from '../../src/ui/theme';
 import { useStore } from '../../src/data/store';
 import { uuid } from '../../src/utils/id';
 
 // ปิดโหมด "หารตามเวลา" ไว้ก่อน — ยังไม่ให้เลือกใหม่ (บิลเก่าที่เป็น time ยังคำนวณได้ตามเดิม)
 const MODES: SplitMode[] = ['equal', 'itemized'];
+// หมวดบิลที่เลือกได้ (บิลใหม่ default = 'mixed' จาก wizard เพิ่มบิล)
+const CATS: Bill['category'][] = ['food', 'drink', 'mixed'];
 
 /** แปลงข้อความเป็นตัวเลข (ว่าง/ไม่ใช่เลข = 0) */
 function num(v: string): number {
@@ -33,6 +35,7 @@ export default function BillDetail() {
   // แต่ถ้าบิลนี้ตั้งค่าขั้นสูงไว้แล้ว (ไม่ใช่ค่า default) → กางไว้เลย จะได้ไม่ซ่อนของที่ตั้งไว้
   const hasAdvanced = !!bill && (
     bill.splitMode !== 'equal' ||
+    bill.category !== 'mixed' ||
     bill.isTreat === true ||
     bill.memberIds.length > 0 ||
     bill.serviceChargePct > 0 ||
@@ -186,13 +189,31 @@ export default function BillDetail() {
         accessibilityLabel={expanded ? 'ซ่อนตัวเลือกเพิ่มเติม' : 'แสดงตัวเลือกเพิ่มเติม'}
       >
         <Text style={s.expandToggleText}>
-          {expanded ? 'ซ่อนตัวเลือกเพิ่มเติม' : 'ตัวเลือกเพิ่มเติม (วิธีหาร · เลี้ยง · ผู้ร่วม · ค่าบริการ)'}
+          {expanded ? 'ซ่อนตัวเลือกเพิ่มเติม' : 'ตัวเลือกเพิ่มเติม (หมวด · วิธีหาร · เลี้ยง · ผู้ร่วม · ค่าบริการ)'}
         </Text>
         <Text style={s.expandChevron}>{expanded ? '▲' : '▼'}</Text>
       </Pressable>
 
       {expanded && (
         <>
+          {/* หมวดบิล — จับคู่กับ consumes ของสมาชิก (อาหาร/เครื่องดื่ม/รวม) */}
+          <Text style={s.section}>หมวดบิล</Text>
+          <View style={s.chips}>
+            {CATS.map((ct) => (
+              <Pressable
+                key={ct}
+                onPress={() => patch({ category: ct })}
+                style={[s.chip, draft.category === ct && s.chipActive]}
+                {...a11y('button', { selected: draft.category === ct })}
+                accessibilityLabel={`หมวดบิล ${categoryLabel[ct]}`}
+              >
+                <Text style={[s.chipText, draft.category === ct && s.chipTextActive]}>
+                  {categoryLabel[ct]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
           {/* วิธีหาร */}
           <Text style={s.section}>วิธีหาร</Text>
           <View style={s.chips}>

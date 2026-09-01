@@ -9,9 +9,9 @@ Playwright E2E — รันบน **web build** (`expo export` → serve `dist`
 
 | ไฟล์ | ครอบอะไร |
 |---|---|
-| `helpers.ts` | `freshPage()` ล้าง localStorage, `addMember()`, `createBill()`, `addItem()`, `pickPayer()`, `toggleTreat()`, `pickMe()`, `TABS`/`openTab()`, `visibleText()`, `timeToggle()`/`markArrived()`/`markLeft()` |
+| `helpers.ts` | `freshPage()` ล้าง localStorage, `addMember()`, `createBill()` (ผ่าน popup wizard — ต้องส่ง `{ payer, items }`), `openBill()`/`expandBillOptions()`/`saveBill()` (แก้บิลในหน้ารายละเอียด), `addItem()`, `pickPayer()`, `toggleTreat()`, `pickMe()`, `TABS`/`openTab()`, `visibleText()`, `timeToggle()`/`markArrived()`/`markLeft()` |
 | `members.spec.ts` | เพิ่ม/ลบสมาชิก, toggle มา-กลับ, ปุ่ม disable |
-| `bills.spec.ts` | สร้างบิล, เพิ่มเมนู, เลือกคนจ่าย |
+| `bills.spec.ts` | popup wizard สร้างบิล 2 ขั้น — ควบคุมปุ่ม disable แต่ละขั้น (ถัดไป/สร้างบิล), ย้อนกลับ/ถัดไปค่าไม่หาย, ลบเมนู, ยกเลิก, ไม่มีสมาชิก, ผลลัพธ์บิล (หมวด "รวม" + เข้าสรุป) |
 | `bill-edit.spec.ts` | ค่าบริการ/VAT/ส่วนลด (รวมส่วนลดเกินยอด = ติดลบ), เศษสตางค์, เปลี่ยนชื่อบิล/คนจ่าย/ผู้ร่วมบิล, ลบเมนู/ลบบิล |
 | `split-mode-time.spec.ts` | โหมด "หารตามเวลา" — สลับโหมด + **regression: ติ๊กโอนแล้วต้องไม่หลุดเองเมื่อเวลาเดิน** |
 | `summary.spec.ts` | สรุปแยกตามบิล, ปุ่มดาวน์โหลดรูป disable/enable |

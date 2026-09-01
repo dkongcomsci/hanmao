@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addItem, addMember, createBill, freshPage, pickMe, pickPayer } from './helpers';
+import { addMember, createBill, expandBillOptions, freshPage, openBill, pickMe, pickPayer, saveBill } from './helpers';
 
 /**
  * `paidById` ต่างกันคนละบิล = requirement หลักของโปรเจกต์ (ดู CLAUDE.md)
@@ -17,13 +17,8 @@ async function setupTwoPayers(page: Page) {
   await addMember(page, 'แดง');
   await addMember(page, 'ดำ');
 
-  await createBill(page, 'บิลข้าวมันไก่');
-  await addItem(page, 'ข้าวมันไก่', '100');
-  await pickPayer(page, 'แดง');
-
-  await createBill(page, 'บิลกาแฟ');
-  await addItem(page, 'ลาเต้', '60');
-  await pickPayer(page, 'ดำ');
+  await createBill(page, 'บิลข้าวมันไก่', { payer: 'แดง', items: [{ name: 'ข้าวมันไก่', price: '100' }] });
+  await createBill(page, 'บิลกาแฟ', { payer: 'ดำ', items: [{ name: 'ลาเต้', price: '60' }] });
 }
 
 test.describe('บิลหลายใบ คนออกเงินคนละคน (multi-payer)', () => {
@@ -123,11 +118,11 @@ test.describe('บิลหลายใบ คนออกเงินคนล�
     // ย้ายคนออกเงินบิลกาแฟจากดำไปแดง → แดงออกทั้ง 160 รับผิดชอบ 80 = +80
     await page.goto('/bills');
     await page.waitForLoadState('networkidle');
-    await page.getByText('บิลกาแฟ', { exact: true }).click();
-    await expect(page.getByText('วิธีหาร')).toBeVisible();
+    await openBill(page, 'บิลกาแฟ');
     await pickPayer(page, 'แดง');
-    // ยืนยันว่าคนออกเงินเปลี่ยนจริง 2 ทาง: ข้อความบนจอ + สถานะของ chip
+    // ยืนยันว่าคนออกเงินเปลี่ยนจริง 2 ทาง: ข้อความบนจอ (ใน "ตัวเลือกเพิ่มเติม") + สถานะของ chip
     // (chip ใช้ a11y('button', { selected }) → ออกมาเป็น aria-pressed ไม่ใช่ aria-selected)
+    await expandBillOptions(page);
     await expect(page.getByText('แดง จ่ายเต็ม คนอื่นไม่ต้องหาร')).toBeVisible();
     await expect(page.getByRole('button', { name: 'คนออกเงิน แดง' })).toHaveAttribute(
       'aria-pressed',
@@ -138,7 +133,8 @@ test.describe('บิลหลายใบ คนออกเงินคนล�
       'false',
     );
 
-    await page.goto('/summary');
+    // แก้ในหน้ารายละเอียดเป็น draft → ต้องกดบันทึกก่อนผลถึงจะไปโผล่หน้าสรุป
+    await saveBill(page, 'summary');
     await page.waitForLoadState('networkidle');
     await expect(page.getByText('ออกเงิน: ดำ')).toHaveCount(0);
     await expect(page.getByText('ได้คืน ฿80.00')).toBeVisible();

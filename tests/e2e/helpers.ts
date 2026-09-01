@@ -33,21 +33,82 @@ export async function addMember(page: Page, name: string, consumes?: 'ทั้�
     await page.getByText(consumes, { exact: true }).first().click();
   }
   await page.getByText('+ เพิ่มสมาชิก').click();
+  // หลังเพิ่ม จะมี popup ถามปลายทาง (ไปหน้าบิล / เพิ่มสมาชิกต่อ) — เลือกอยู่หน้าเดิมเพื่อเพิ่มคนอื่นต่อ
+  await page.getByRole('button', { name: 'เพิ่มสมาชิกต่อ' }).click();
   await expect(page.getByText(name).first()).toBeVisible();
 }
 
+/** รายการเมนูที่ส่งให้ wizard (ชื่อ + ราคาเป็น string เหมือนที่พิมพ์จริง) */
+type WizardItem = { name: string; price: string };
+
 /**
- * สร้างบิลใหม่จากหน้า /bills แล้วเข้าหน้ารายละเอียดบิลนั้น
- * (ปุ่ม "+ เพิ่มบิล" กดแล้ว router.push ไป /bill/<id> ให้เอง)
+ * สร้างบิลใหม่ผ่าน popup wizard 2 ขั้น (แทนฟอร์ม inline เดิม — ดู src/ui/BillWizard.tsx)
+ *
+ * flow ใหม่บังคับให้บิลสมบูรณ์ตั้งแต่สร้าง: ต้องเลือก **คนจ่าย** + มี **เมนู ≥ 1**
+ * (สร้างบิลเปล่าไม่ได้อีกแล้ว) บิลที่ได้ = หมวด "รวม" (mixed) + หารเท่ากัน + เข้าสรุปทันที
+ * และ commit ลง store ทันที (ไม่ต้องกดบันทึกซ้ำ) → เห็นในหน้าสรุป/หน้าแรกได้เลย
+ *
+ * จบด้วยปุ่ม "ดูบิลทั้งหมด" ในขั้น done → **อยู่หน้า /bills** (ไม่เข้าหน้ารายละเอียด)
+ * ถ้าต้องแก้บิลต่อให้เรียก `openBill(page, name)` เพื่อเข้าหน้ารายละเอียด
+ *
+ * หมายเหตุ: ต้องมีสมาชิกชื่อ `payer` อยู่แล้ว (ไม่งั้น chip คนจ่ายไม่มีให้เลือก)
  */
-export async function createBill(page: Page, name: string) {
+export async function createBill(
+  page: Page,
+  name: string,
+  opts: { payer: string; items: WizardItem[] },
+) {
   await page.goto('/bills');
   await page.waitForLoadState('networkidle');
-  // placeholder แบบยาวเป็นของฟอร์มสร้างบิลเท่านั้น (หน้ารายละเอียดบิลใช้ 'ชื่อบิล' สั้น ๆ)
-  await page.getByPlaceholder(/^ชื่อบิล เช่น/).fill(name);
   await page.getByRole('button', { name: 'เพิ่มบิลใหม่' }).click();
-  // เข้าหน้ารายละเอียดแล้ว (หัวข้อ "วิธีหาร" มีเฉพาะหน้านี้)
-  await expect(page.getByText('วิธีหาร')).toBeVisible();
+
+  // ขั้น 1: ชื่อบิล + เลือกคนจ่าย → ถัดไป
+  await page.getByLabel('ชื่อบิล').fill(name);
+  await page.getByRole('button', { name: `คนออกเงิน ${opts.payer}` }).click();
+  await page.getByRole('button', { name: 'ถัดไป' }).click();
+
+  // ขั้น 2: เพิ่มเมนูทีละรายการ
+  for (const it of opts.items) {
+    await page.getByLabel('ชื่อเมนู').fill(it.name);
+    await page.getByLabel('ราคาเมนู').fill(it.price);
+    await page.getByRole('button', { name: 'เพิ่มเมนู' }).click();
+    await expect(page.getByText(it.name, { exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'สร้างบิล' }).click();
+
+  // ขั้น done → ปิด popup ด้วย "ดูบิลทั้งหมด" (อยู่หน้า /bills)
+  await expect(page.getByText('สร้างบิลแล้ว ✅')).toBeVisible();
+  await page.getByRole('button', { name: 'ดูบิลทั้งหมด' }).click();
+}
+
+/**
+ * เปิดหน้ารายละเอียดบิลจากการ์ดในหน้า /bills (ต้องอยู่หน้า /bills แล้ว)
+ * ยืนยันว่าเข้าหน้ารายละเอียดด้วยช่อง "ชื่อบิล" (มีเฉพาะหน้านี้)
+ */
+export async function openBill(page: Page, name: string) {
+  await page.getByText(name, { exact: true }).first().click();
+  await expect(page.getByLabel('ชื่อบิล')).toBeVisible();
+}
+
+/**
+ * กาง "ตัวเลือกเพิ่มเติม" (หมวด · วิธีหาร · เลี้ยง · ผู้ร่วม · ค่าบริการ) ในหน้ารายละเอียด
+ * บิลจาก wizard เป็น mixed+equal ไม่มีค่าขั้นสูง → หน้ารายละเอียดย่อบล็อกนี้ไว้ ต้องกางก่อนแก้
+ * ถ้าบิลมีค่าขั้นสูงอยู่แล้ว หน้าจะกางเอง (ปุ่ม "แสดงตัวเลือกเพิ่มเติม" ไม่มี) → ข้ามให้
+ */
+export async function expandBillOptions(page: Page) {
+  const btn = page.getByRole('button', { name: 'แสดงตัวเลือกเพิ่มเติม' });
+  if (await btn.isVisible().catch(() => false)) await btn.click();
+}
+
+/**
+ * กด "บันทึกบิล" ในหน้ารายละเอียด แล้วเลือกปลายทางจาก popup ที่เด้งขึ้น
+ * ต้องเรียกหลังแก้ draft (คนจ่าย/เมนู/ค่าบริการ/หมวด/วิธีหาร/เลี้ยง) ถ้าจะให้ผลไปโผล่หน้าอื่น
+ * (การแก้ในหน้ารายละเอียดเป็น draft — ไม่ persist จนกดบันทึก ดู CLAUDE.md)
+ */
+export async function saveBill(page: Page, dest: 'summary' | 'bills' = 'bills') {
+  await page.getByRole('button', { name: 'บันทึกบิล' }).click();
+  const label = dest === 'summary' ? 'ไปหน้าสรุปหารเงิน' : 'ไปหน้าบิลทั้งหมด';
+  await page.getByRole('button', { name: label }).click();
 }
 
 /** เพิ่มเมนู 1 รายการในหน้ารายละเอียดบิล (ต้องอยู่หน้า /bill/<id> แล้ว) */

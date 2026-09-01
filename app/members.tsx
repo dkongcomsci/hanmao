@@ -1,5 +1,7 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,9 +27,12 @@ export default function Members() {
   const { state, addMember, updateMember, removeMember } = useStore();
   const { colors: c } = useTheme();
   const s = useMemo(() => makeStyles(c), [c]);
+  const router = useRouter();
   const [name, setName] = useState('');
   const [consumes, setConsumes] = useState<Consumes>('both');
   const [promptPay, setPromptPay] = useState('');
+  // popup ถามปลายทางหลังเพิ่มสมาชิก (ไปหน้าบิล / อยู่หน้านี้ต่อ)
+  const [askDest, setAskDest] = useState(false);
 
   const ppValid = isValidPromptPay(promptPay);
   const canAdd = name.trim().length > 0 && ppValid;
@@ -38,6 +43,12 @@ export default function Members() {
     setName('');
     setConsumes('both');
     setPromptPay('');
+    setAskDest(true);
+  };
+
+  const goBills = () => {
+    setAskDest(false);
+    router.push('/bills' as never);
   };
 
   return (
@@ -121,6 +132,32 @@ export default function Members() {
           </View>
         </View>
       ))}
+
+      {/* popup หลังเพิ่มสมาชิก — ถามว่าจะไปหน้าบิลต่อ หรืออยู่หน้านี้เพื่อเพิ่มสมาชิกคนอื่น */}
+      <Modal visible={askDest} transparent animationType="fade" onRequestClose={() => setAskDest(false)}>
+        <View style={s.overlay}>
+          <View style={s.modalCard} accessibilityViewIsModal>
+            <Text style={s.modalTitle}>เพิ่มสมาชิกแล้ว ✅</Text>
+            <Text style={s.modalDesc}>จะไปหน้าบิลต่อ หรืออยู่หน้านี้เพื่อเพิ่มสมาชิกคนอื่น?</Text>
+            <Pressable
+              style={s.modalPrimary}
+              onPress={goBills}
+              accessibilityRole="button"
+              accessibilityLabel="ไปหน้าบิล"
+            >
+              <Text style={s.modalPrimaryText}>ไปหน้าบิล</Text>
+            </Pressable>
+            <Pressable
+              style={s.modalSecondary}
+              onPress={() => setAskDest(false)}
+              accessibilityRole="button"
+              accessibilityLabel="เพิ่มสมาชิกต่อ"
+            >
+              <Text style={s.modalSecondaryText}>เพิ่มสมาชิกต่อ</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -330,4 +367,42 @@ const makeStyles = (c: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   tinyText: { fontSize: 12, fontWeight: '700', textAlign: 'center' },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: c.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: c.border,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: { color: c.text, fontSize: 18, fontWeight: '800' },
+  modalDesc: { color: c.sub, fontSize: 14, marginBottom: 4 },
+  modalPrimary: {
+    backgroundColor: c.primary,
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+  },
+  modalPrimaryText: { color: c.onPrimary, fontWeight: '800', fontSize: 15 },
+  modalSecondary: {
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+  },
+  modalSecondaryText: { color: c.text, fontWeight: '700', fontSize: 15 },
 });

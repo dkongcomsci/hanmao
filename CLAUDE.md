@@ -43,8 +43,8 @@ app/                     หน้าจอ (expo-router) — ต้องอย
   _layout.tsx            Bottom Tabs + StoreProvider + SafeArea + ปุ่มสลับธีมบน header (แท็บ: หน้าแรก/สมาชิก/บิล/สรุป/ฉัน, ไอคอน emoji)
   index.tsx              หน้าแรก — onboarding 3 ขั้น (แสดงเสมอ) + ปุ่มไอคอน 3 ปุ่ม (หารคนเดียว→members / หารหลายคน→group / เริ่มทำรายการใหม่=reset ผ่าน confirmAction) + แถบกลุ่มเมื่ออยู่ในกลุ่ม (ไม่มี hero ยอดรวมแล้ว)
   members.tsx            จัดการสมาชิก (ชื่อ, กินอะไร, พร้อมเพย์—บันทึกเมื่อกดปุ่ม) — ปุ่ม "มาถึง"/"กลับ" ปิดไว้ชั่วคราว (คู่กับโหมดเวลาที่ปิดอยู่)
-  bills.tsx              รายการบิล + สร้างบิลใหม่
-  bill/[id].tsx          รายละเอียดบิล (เมนู, คนจ่าย, ผู้ร่วม, ค่าบริการ, บิลเลี้ยง) — หน้าซับซ้อนสุด · แก้แบบ draft แล้วกด "บันทึก" (เรียก saveBill) → Modal เลือกไป bills/summary
+  bills.tsx              รายการบิล + ปุ่ม "+ เพิ่มบิล" เปิด <BillWizard> popup (เลิกใช้ฟอร์ม inline แล้ว)
+  bill/[id].tsx          รายละเอียดบิล (หมวด, เมนู, คนจ่าย, วิธีหาร, ผู้ร่วม, ค่าบริการ, บิลเลี้ยง) — หน้าซับซ้อนสุด · เป็นที่เดียวที่แก้หมวดบิลได้ (chips อาหาร/เครื่องดื่ม/รวม ในบล็อกตัวเลือกเพิ่มเติม) · แก้แบบ draft แล้วกด "บันทึก" (เรียก saveBill) → Modal เลือกไป bills/summary
   summary.tsx            สรุปยอดต่อคน + settle-up + checklist โอนแล้ว + แชร์รูป + เคลียร์/ปิดกลุ่ม + เช็ก location
   me.tsx                 สรุปของฉัน (ฉันต้องโอน/ต้องรับ + checklist + พร้อมเพย์)
   group.tsx              สร้าง/จัดการกลุ่ม + QR/ลิงก์เชิญ + ออกจากกลุ่ม (group mode)
@@ -59,6 +59,7 @@ src/
                          type Palette, baht(), a11y(), timeStr(), label, confirmRemove(), confirmAction(), notify(),
                          friendlyError(), copyText(), digitsOnly(), isValidPromptPay(), formatPromptPay()
   ui/theme.ts            hook useTheme() (ห่อ useStore) คืน { colors: Palette; theme; toggleTheme; setTheme } — แยกจาก index.ts เพื่อคง index.ts pure
+  ui/BillWizard.tsx      popup Modal สร้างบิล 2 ขั้น (ชื่อ+คนจ่าย → เมนู+ราคา) → สร้างบิล category='mixed'/splitMode='equal' แล้วถามปลายทาง (สรุป/บิลทั้งหมด); เรียกจาก bills.tsx (อยู่ใน src/ui/ ไม่ใช่ app/ เพราะ app/ จะกลายเป็น route)
   ui/share.ts            จับภาพ View แล้ว export เป็นรูป (web: ดาวน์โหลด, native: share sheet)
   data/store.tsx         React Context + API + persist dual-mode (AsyncStorage local / Supabase group)
   data/supabase.ts       สร้าง Supabase client จาก env (null ถ้าไม่มี env → บังคับ local)
