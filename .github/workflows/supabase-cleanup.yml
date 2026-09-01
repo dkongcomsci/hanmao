@@ -1,0 +1,63 @@
+# ลบกลุ่มที่ค้าง (stale) ใน Supabase อัตโนมัติ — กลุ่มที่ไม่มีกิจกรรมใหม่เกิน 7 วันจะถูกลบถาวร
+# เรียก RPC public.cleanup_stale_groups(p_days) ที่สร้างจาก infra/supabase/patch-006-cleanup-stale.sql
+#
+# ต้องรัน patch-006 ใน SQL Editor ก่อน และตั้ง repo secrets 2 ตัว
+# (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL               = ค่าเดียวกับ EXPO_PUBLIC_SUPABASE_URL (ใช้ร่วมกับ keepalive)
+#   SUPABASE_SERVICE_ROLE_KEY  = service_role key จาก Supabase (Project Settings → API)
+#
+# ⚠️ service_role key มีสิทธิ์เต็ม bypass RLS — เก็บใน GitHub secrets เท่านั้น ห้าม commit
+# ⚠️ ฟังก์ชันนี้ลบถาวร — ทดสอบด้วยปุ่ม "Run workflow" (workflow_dispatch) ก่อนปล่อยให้ cron รันจริง
+name: supabase-cleanup
+
+on:
+  schedule:
+    # ทุกวัน ตี 4 UTC (คนละเวลากับ keepalive ตี 3) — เกณฑ์ stale 7 วัน เช็ครายวันก็เหลือ margin เยอะ
+    - cron: '0 4 * * *'
+  # กดรันเองได้จากหน้า Actions เพื่อทดสอบ
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete stale groups via RPC
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -uo pipefail
+          # ตัด whitespace/newline หัวท้ายที่อาจติดมาตอน paste secret + slash ท้าย URL
+          SUPABASE_URL="$(printf '%s' "${SUPABASE_URL:-}" | tr -d '[:space:]' | sed 's:/*$::')"
+          SUPABASE_SERVICE_ROLE_KEY="$(printf '%s' "${SUPABASE_SERVICE_ROLE_KEY:-}" | tr -d '[:space:]')"
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_SERVICE_ROLE_KEY}" ]; then
+            echo "✗ ยังไม่ได้ตั้ง repo secrets SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY"
+            exit 1
+          fi
+          case "${SUPABASE_URL}" in
+            https://*) ;;
+            *) echo "✗ SUPABASE_URL ต้องขึ้นต้นด้วย https:// (ค่าปัจจุบันขึ้นต้นผิด)"; exit 1 ;;
+          esac
+          # เรียก RPC ลบกลุ่มที่ค้างเกิน 7 วัน; response body = จำนวนกลุ่มที่ลบ
+          # จับ exit code ของ curl เองแทนที่จะให้ set -e ฆ่าสคริปต์ (curl exit 6 = resolve host ไม่ได้)
+          body=$(curl -sS --max-time 30 --retry 2 --retry-delay 5 \
+            -w '\n%{http_code}' \
+            -X POST \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"p_days":7}' \
+            "${SUPABASE_URL}/rest/v1/rpc/cleanup_stale_groups")
+          curl_rc=$?
+          if [ "${curl_rc}" -ne 0 ]; then
+            echo "✗ curl error (exit ${curl_rc}) — เชื่อมต่อ ${SUPABASE_URL} ไม่ได้"
+            echo "  exit 6 = resolve host ไม่ได้ (URL ผิด/ไม่มี https://) · exit 28 = timeout"
+            exit 1
+          fi
+          status="$(printf '%s' "${body}" | tail -n1)"
+          deleted="$(printf '%s' "${body}" | sed '$d')"
+          echo "HTTP ${status}"
+          case "${status}" in
+            2*) echo "✓ cleanup สำเร็จ — ลบกลุ่มที่ค้างไป ${deleted} กลุ่ม" ;;
+            *)  echo "✗ เรียก RPC ไม่สำเร็จ (HTTP ${status}) — ${deleted}"; exit 1 ;;
+          esac

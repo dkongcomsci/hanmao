@@ -44,10 +44,11 @@ npm run android   # เปิดบน Android emulator
 2. **รัน SQL ใน SQL Editor** (Project → SQL Editor → New query → paste → Run)
    - project **ใหม่**: รัน [`infra/supabase/schema.sql`](infra/supabase/schema.sql) ไฟล์เดียว (เป็นภาพรวมล่าสุดแล้ว)
    - project **ที่ตั้งไว้ก่อนหน้านี้**: รัน `patch-NNN-*.sql` **ตามลำดับเลข** ที่ยังไม่ได้รัน
-     (`patch-001-fix-rls` → `patch-002-treat-promptpay` → `patch-003-settlements` → `patch-004-security-realtime` → `patch-005-stable-order`)
+     (`patch-001-fix-rls` → `patch-002-treat-promptpay` → `patch-003-settlements` → `patch-004-security-realtime` → `patch-005-stable-order` → `patch-006-cleanup-stale`)
      ทุกไฟล์ idempotent รันซ้ำได้ · **`patch-004` สำคัญ**: อุดช่องโหว่ที่สมาชิกคนไหนก็ลบกลุ่มทั้งกลุ่มได้ และที่ใครรู้ id กลุ่มก็เข้ากลุ่มได้โดยไม่ต้องมีโค้ดเชิญ
-     · **`patch-005`** (ล่าสุด): คอลัมน์เวลาที่ใช้เรียง + index ให้ตรงกับ `order by` ที่แอปใช้ — **ไม่รันก็ยังใช้งานได้**
+     · **`patch-005`**: คอลัมน์เวลาที่ใช้เรียง + index ให้ตรงกับ `order by` ที่แอปใช้ — **ไม่รันก็ยังใช้งานได้**
      (แอปเรียงซ้ำฝั่ง client ให้อยู่แล้ว) แต่จะไม่มี index รองรับการเรียง
+     · **`patch-006`** (ล่าสุด): RPC `cleanup_stale_groups` ลบกลุ่มค้างอัตโนมัติ (ดูหัวข้อ "ลบกลุ่มค้างอัตโนมัติ" ด้านล่าง) — ไม่รันก็ยังใช้งานได้ แค่ไม่มีตัวลบข้อมูลค้าง
    > ⚠️ **ยังไม่มีไฟล์ SQL ไหนถูกรันกับ Postgres จริงเลย** — ควรลองกับ project ทดสอบ / Supabase branch
    > ก่อนรันกับกลุ่มที่มีข้อมูลจริง
 3. **เปิด Anonymous sign-in**: Authentication → Providers → **Anonymous** → เปิด
@@ -79,15 +80,35 @@ Supabase free tier จะ **auto-pause โปรเจกต์เมื่อ�
   > keep-alive **ป้องกัน**การ pause เท่านั้น ปลุกโปรเจกต์ที่ pause อยู่แล้วไม่ได้ — ต้อง Restore ก่อน
   > GitHub จะ **ปิด scheduled workflow อัตโนมัติถ้า repo ไม่มี commit เกิน 60 วัน**; ถ้าจะทิ้ง repo ยาว ๆ ใช้ตัวยิงภายนอกแทน (cron-job.org / UptimeRobot — ฟรี ยิง URL เดียวกัน ไม่ผูกกับ commit)
 
+### ลบกลุ่มค้างอัตโนมัติ (cleanup)
+
+กลุ่มที่ผู้ใช้เลิกใช้กลางคันจะค้างในฐานข้อมูลตลอดไป (ลบเองได้เฉพาะตอน host กด "ปิดกลุ่ม")
+`patch-006` เพิ่ม RPC `cleanup_stale_groups(p_days int default 7)` — **ลบถาวร** กลุ่มที่ไม่มีกิจกรรมใหม่
+เกิน 7 วัน (นิยาม "กิจกรรมล่าสุด" = `created_at` ใหม่สุดของ group + members + bills + bill_items) →
+cascade ลบสมาชิก/บิล/เมนู/participant ตามหมด · เรียกได้เฉพาะ `service_role` (anon ถูก revoke)
+
+- **cron อัตโนมัติ**: GitHub Actions [`.github/workflows/supabase-cleanup.yml`](.github/workflows/supabase-cleanup.yml)
+  เรียก RPC ทุกวัน (ตี 4 UTC) ต้องตั้ง **repo secrets** `SUPABASE_URL` + **`SUPABASE_SERVICE_ROLE_KEY`**
+- **รันมือ/ทดสอบ**: หน้า Actions → **Run workflow** หรือ `node --env-file=.env scripts/cleanup-stale.mjs [days]`
+  (`.env` ต้องมี `SUPABASE_SERVICE_ROLE_KEY`) · dry-run: `select cleanup_stale_groups(9999);` ใน SQL Editor (คืน 0 ไม่ลบอะไร)
+
+> **`SUPABASE_SERVICE_ROLE_KEY` ใส่ค่าอะไร?** = **service_role key** (คนละตัวกับ anon key)
+> หาได้ที่ Dashboard → Project Settings → **API** → **Project API keys** → บรรทัด **`service_role`** → **Reveal** → copy
+> (เป็น JWT ขึ้นต้น `eyJ...` เหมือน anon แต่ payload เป็น `"role":"service_role"`)
+>
+> ⚠️ **คีย์นี้ bypass RLS ทั้งหมด** อ่าน/ลบข้อมูลทุกกลุ่มได้ — ใส่ได้แค่ **GitHub repo secret** กับ `.env` ที่เครื่องคุณ (gitignore แล้ว)
+> **ห้ามใส่ในโค้ด client/แอป และห้ามตั้งชื่อขึ้นต้น `EXPO_PUBLIC_`** เด็ดขาด (จะรั่วเข้า bundle ที่ผู้ใช้โหลด) · เผลอ leak → กด rotate ที่หน้าเดิมทันที
+
 ### ขั้นตอนที่ต้องทำมือ (สรุปให้ครบที่เดียว)
 
 | ต้องทำเมื่อ | ทำอะไร |
 |---|---|
-| จะใช้ group mode | สร้าง project → รัน SQL (`schema.sql` หรือ `patch-*.sql` ตามลำดับ ล่าสุดคือ `patch-005-stable-order`) → เปิด Anonymous sign-in → กรอก env (ขั้น 1-4 ด้านบน; ขั้น 5 smoke test ไม่บังคับ) |
+| จะใช้ group mode | สร้าง project → รัน SQL (`schema.sql` หรือ `patch-*.sql` ตามลำดับ ล่าสุดคือ `patch-006-cleanup-stale`) → เปิด Anonymous sign-in → กรอก env (ขั้น 1-4 ด้านบน; ขั้น 5 smoke test ไม่บังคับ) |
 | อัปเดตโค้ดแล้วมี `patch-NNN` ใหม่ | ไปรัน patch ที่ยังไม่ได้รันใน SQL Editor (ไม่มีระบบ migration อัตโนมัติ) — **ลองบน staging/branch ก่อน: ยังไม่มีไฟล์ SQL ไหนถูกรันกับ Postgres จริง** |
 | จะใช้ **แชร์รูปสรุปบนมือถือ** | rebuild dev client: `npx expo run:ios` / `npx expo run:android` — ใช้ native module (`react-native-view-shot` + `expo-sharing`) จึงไม่ทำงานใน Expo Go ที่ build ไว้ก่อน; **บนเว็บใช้ได้ทันที** |
 | จะใช้ **เช็กพื้นที่ร้าน** | เปิดสิทธิ์ตำแหน่งเมื่อแอปถาม (iOS/Android เท่านั้น — เว็บไม่มีฟีเจอร์นี้) |
 | ไม่อยากให้ Supabase **pause** | ตั้ง repo secrets `SUPABASE_URL` + `SUPABASE_ANON_KEY` ให้ workflow `supabase-keepalive` ยิง keep-alive ทุก 3 วัน (ดูหัวข้อ "กัน Supabase free tier ไม่ให้ pause") |
+| อยากให้ **ลบกลุ่มค้างอัตโนมัติ** | รัน `patch-006` + ตั้ง repo secret `SUPABASE_SERVICE_ROLE_KEY` ให้ workflow `supabase-cleanup` ลบกลุ่มที่ไม่มีกิจกรรมเกิน 7 วัน (ดูหัวข้อ "ลบกลุ่มค้างอัตโนมัติ") |
 
 ## Deploy ขึ้น public ฟรี (Netlify)
 
@@ -145,7 +166,7 @@ tests/unit/          เทส logic ล้วน (สูตรหาร/utils/u
 tests/server/        static server เล็ก ๆ ที่ใช้เสิร์ฟ build ตอนรัน E2E
 docs/                SPEC.md, architecture.md, adr/
 infra/supabase/      schema.sql + patch-NNN-*.sql (ต้องรันเอง) + README ขั้นตอนติดตั้ง
-scripts/             smoke-supabase.mjs (เช็ก backend ก่อนใช้ group mode) + keepalive.mjs (กัน Supabase pause)
+scripts/             smoke-supabase.mjs (เช็ก backend ก่อนใช้ group mode) + keepalive.mjs (กัน Supabase pause) + cleanup-stale.mjs (ลบกลุ่มค้าง)
 config/              .env.example
 ```
 

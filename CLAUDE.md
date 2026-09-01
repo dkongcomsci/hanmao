@@ -69,8 +69,8 @@ tests/e2e/               Playwright E2E (รันบน web build, local mode) 
 tests/unit/              เทส logic ล้วน (domain/utils/ui) — ดู tests/unit/README.md
 tests/server/            static server แบบ SPA fallback ที่ playwright ใช้เสิร์ฟ dist (ศูนย์ dependency)
 docs/                    SPEC.md, architecture.md, adr/ (บันทึกการตัดสินใจ 0001-0007)
-infra/supabase/          schema.sql + patch-NNN-*.sql (ต้องรันเองใน SQL Editor; ล่าสุด patch-005) + README ขั้นตอนติดตั้ง
-scripts/                 smoke-supabase.mjs (เช็ก backend/RLS/RPC ก่อนใช้ group mode) + watch-agents.sh (ดู log ทีม agent)
+infra/supabase/          schema.sql + patch-NNN-*.sql (ต้องรันเองใน SQL Editor; ล่าสุด patch-006 = cleanup กลุ่มค้าง) + README ขั้นตอนติดตั้ง
+scripts/                 smoke-supabase.mjs (เช็ก backend/RLS/RPC ก่อนใช้ group mode) + keepalive.mjs (กัน Supabase pause) + cleanup-stale.mjs (ลบกลุ่มค้างเกิน 7 วัน ผ่าน RPC + service role) + watch-agents.sh (ดู log ทีม agent)
 config/                  .env.example (เทมเพลต Supabase env; `.env` จริงอยู่ที่ root และ gitignored)
 .claude/                 control plane: rules/ skills/ agents/ hooks/
 playwright.config.ts     config — auto `expo export` + เสิร์ฟ `dist` ที่ port 4599 ก่อนรันเทส (บังคับ local mode)

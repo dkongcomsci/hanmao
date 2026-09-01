@@ -12,7 +12,8 @@
 | `patch-002-treat-promptpay.sql` | เพิ่ม `bills.is_treat` (บิลเลี้ยง) + `members.prompt_pay` |
 | `patch-003-settlements.sql` | เพิ่ม `groups.settlements` (jsonb) เก็บ checklist "โอนแล้ว" |
 | `patch-004-security-realtime.sql` | **ความปลอดภัย** — `groups.created_by` (host), ลบกลุ่มได้เฉพาะ host, เข้ากลุ่มได้ทางเดียวคือ RPC `join_group(code)`, FK `bills.paid_by_id` (`on delete set null`), `replica identity full` + publication ให้ realtime ส่ง payload ครบ, และ RPC `settlement_toggle`/`settlements_prune` แบบ atomic |
-| `patch-005-stable-order.sql` | **ลำดับแถวต้องนิ่ง** (ล่าสุด) — การันตีว่ามีคอลัมน์ `created_at` บน `members`/`bills`/`bill_items`, เติม `bills.created_at_ms` ที่ค้าง null, และสร้าง index `(group_id, <เวลา>, id)` ให้ตรงกับ `order by` ที่แอปใช้ · ไม่เปลี่ยนความหมายข้อมูล ไม่มี policy ใหม่ |
+| `patch-005-stable-order.sql` | **ลำดับแถวต้องนิ่ง** — การันตีว่ามีคอลัมน์ `created_at` บน `members`/`bills`/`bill_items`, เติม `bills.created_at_ms` ที่ค้าง null, และสร้าง index `(group_id, <เวลา>, id)` ให้ตรงกับ `order by` ที่แอปใช้ · ไม่เปลี่ยนความหมายข้อมูล ไม่มี policy ใหม่ |
+| `patch-006-cleanup-stale.sql` | **ลบกลุ่มค้างอัตโนมัติ** (ล่าสุด) — RPC `cleanup_stale_groups(p_days int default 7)` ลบกลุ่มที่ "กิจกรรมล่าสุด" (max `created_at` ของ group + members + bills + bill_items) เก่ากว่า N วัน → cascade ลบ child ทั้งหมด · เรียกได้เฉพาะ `service_role` (revoke จาก anon/authenticated) · เรียกจาก workflow `supabase-cleanup` หรือ `scripts/cleanup-stale.mjs` |
 
 ทุกไฟล์ **idempotent** — รันซ้ำได้ไม่พัง
 
@@ -25,13 +26,28 @@
 2. **รัน SQL** ที่ SQL Editor → New query → paste → Run
    - project **ใหม่** → รัน `schema.sql` ไฟล์เดียว จบ
    - project **ที่มีข้อมูลอยู่แล้ว** → รัน `patch-NNN-*.sql` **ตามลำดับเลข** เฉพาะที่ยังไม่ได้รัน
-     (ลำดับล่าสุด: `patch-004-security-realtime` → `patch-005-stable-order`)
+     (ลำดับล่าสุด: `patch-004-security-realtime` → `patch-005-stable-order` → `patch-006-cleanup-stale`)
 3. **เปิด Anonymous sign-in**: Authentication → Providers → **Anonymous** → เปิด
    แอปใช้ `signInAnonymously()` เป็นวิธี auth หลัก ถ้าไม่เปิดจะสร้าง/เข้ากลุ่มไม่ได้เลย
 4. คัดลอก Project URL + anon key (Project Settings → API) ไปใส่ `.env` ที่ root
    (ดู [config/.env.example](../../config/.env.example)) — **ห้าม commit `.env`**
 5. ตรวจว่าพร้อมจริง: `node --env-file=.env scripts/smoke-supabase.mjs`
    เช็ก schema · anonymous auth · สร้างกลุ่ม · `join_group` RPC · RLS ไม่รั่วให้คนนอกกลุ่มเห็นข้อมูล
+
+## ลบกลุ่มค้างอัตโนมัติ (cleanup)
+
+`patch-006` เพิ่ม RPC `cleanup_stale_groups(p_days int default 7)` — **ลบถาวร** กลุ่มที่ไม่มี
+กิจกรรมใหม่เกิน N วัน (นิยาม "กิจกรรมล่าสุด" = `created_at` ใหม่สุดของ group + members + bills + bill_items)
+เรียกได้เฉพาะ `service_role` เท่านั้น (anon/authenticated ถูก revoke)
+
+- **cron อัตโนมัติ**: `.github/workflows/supabase-cleanup.yml` (รายวัน ตี 4 UTC) — ต้องตั้ง repo secrets
+  `SUPABASE_URL` + **`SUPABASE_SERVICE_ROLE_KEY`**
+  > **service role key** = Project Settings → **API** → Project API keys → บรรทัด **`service_role`** → Reveal → copy
+  > (JWT ขึ้นต้น `eyJ...` payload `"role":"service_role"`) · ⚠️ **bypass RLS ทั้งหมด** — ใส่แค่ GitHub secret / `.env`;
+  > ห้ามใส่ในโค้ด client หรือชื่อขึ้นต้น `EXPO_PUBLIC_` · leak → rotate ทันที
+- **รันมือ/ดีบัก**: `node --env-file=.env scripts/cleanup-stale.mjs [days]` (ต้องมี `SUPABASE_SERVICE_ROLE_KEY` ใน `.env`)
+- **dry-run ก่อนลบจริง**: `select cleanup_stale_groups(9999);` (ค่ามาก = ไม่ลบอะไร คืน 0) เช็คว่า function รันผ่าน
+  หรือ query กลุ่มที่จะโดนด้วยเงื่อนไข `greatest(...) < now() - interval '7 days'` ดูก่อน
 
 > ยังไม่รัน `patch-004`? แอปยังทำงานได้ (มี fallback: ถือว่าทุกคนเป็น host, เขียน `settlements` ทั้ง array
 > แบบไม่ atomic) แต่ **ช่องโหว่ยังอยู่** — ควรรันให้จบ
