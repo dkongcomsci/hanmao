@@ -67,45 +67,41 @@ function Layout() {
           name="index"
           options={{
             title: 'หารเมา',
-            tabBarLabel: 'หน้าแรก',
+            tabBarLabel: 'หน้าหลัก',
             tabBarIcon: ({ color }) => <TabIcon icon="🏠" color={color} sub={c.sub} />,
-            tabBarAccessibilityLabel: 'หน้าแรก ภาพรวมยอดรวม',
+            tabBarAccessibilityLabel: 'หน้าหลัก',
           }}
         />
         <Tabs.Screen
           name="members"
           options={{
+            href: null,
             title: 'สมาชิก',
-            tabBarLabel: 'สมาชิก',
-            tabBarIcon: ({ color }) => <TabIcon icon="👥" color={color} sub={c.sub} />,
-            tabBarAccessibilityLabel: 'สมาชิก จัดการรายชื่อคน',
           }}
         />
         <Tabs.Screen
           name="bills"
           options={{
+            href: null,
             title: 'บิลทั้งหมด',
-            tabBarLabel: 'บิล',
-            tabBarIcon: ({ color }) => <TabIcon icon="🧾" color={color} sub={c.sub} />,
-            tabBarAccessibilityLabel: 'บิล รายการบิลทั้งหมด',
           }}
         />
         <Tabs.Screen
           name="summary"
           options={{
-            title: 'สรุปหารเงิน',
-            tabBarLabel: 'สรุป',
+            title: 'สรุป/โอน',
+            tabBarLabel: 'สรุป/โอน',
             tabBarIcon: ({ color }) => <TabIcon icon="💰" color={color} sub={c.sub} />,
-            tabBarAccessibilityLabel: 'สรุปหารเงิน ยอดต่อคนและการโอน',
+            tabBarAccessibilityLabel: 'สรุป/โอน ยอดต่อคนและการโอน',
           }}
         />
         <Tabs.Screen
           name="me"
           options={{
-            title: 'สรุปของฉัน',
-            tabBarLabel: 'ฉัน',
+            title: 'ของฉัน',
+            tabBarLabel: 'ของฉัน',
             tabBarIcon: ({ color }) => <TabIcon icon="🙋" color={color} sub={c.sub} />,
-            tabBarAccessibilityLabel: 'ฉัน สรุปเฉพาะของคุณ',
+            tabBarAccessibilityLabel: 'ของฉัน สรุปเฉพาะของคุณ',
           }}
         />
         {/* หน้ารายละเอียดบิล เข้าจากแท็บบิล ไม่ต้องโชว์เป็น tab */}

@@ -165,6 +165,8 @@ export function StoreProvider({ children }: Readonly<{ children: React.ReactNode
   const stateRef = useRef<AppState>(empty);
   // กัน response ของ refetch รอบเก่ามาทับ state ที่ใหม่กว่า (generation counter)
   const fetchSeqRef = useRef(0);
+  // คิวสำหรับเรียงลำดับการเขียนขึ้น Supabase ให้ทำทีละคำสั่ง (กัน race เช่น INSERT bills vs bill_items)
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   const remoteEnabled = supabase != null;
 
@@ -351,16 +353,18 @@ export function StoreProvider({ children }: Readonly<{ children: React.ReactNode
     return res;
   };
 
-  /** เขียน remote แบบ fire-and-forget แล้ว reconcile ด้วย realtime (optimistic UI ทำแยกก่อนหน้า) */
+  /** เขียน remote แบบ fire-and-forget ตามลำดับคิว แล้ว reconcile ด้วย realtime (optimistic UI ทำแยกก่อนหน้า) */
   const remote = (fn: () => PromiseLike<{ error: unknown } | void>) => {
     if (modeRef.current !== 'group') return; // local mode ไม่แตะ Supabase เลย
     const reconcile = () => {
       if (groupIdRef.current) refetch(groupIdRef.current).catch(() => {});
     };
-    Promise.resolve(fn()).then((res) => {
-      // reconcile กลับให้ตรง server ถ้าเขียนพลาด
-      if (res && 'error' in res && res.error) reconcile();
-    }, reconcile);
+    writeQueueRef.current = writeQueueRef.current
+      .then(() => fn())
+      .then((res) => {
+        // reconcile กลับให้ตรง server ถ้าเขียนพลาด
+        if (res && 'error' in res && res.error) reconcile();
+      }, reconcile);
   };
 
   const api = useMemo<Store>(() => {

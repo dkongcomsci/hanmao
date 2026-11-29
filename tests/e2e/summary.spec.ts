@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addMember, freshPage } from './helpers';
+import { addMember, createBill, freshPage } from './helpers';
 
 test.describe('หน้าสรุป (summary)', () => {
   test('แสดงส่วนแยกตามบิล + ยอดต่อคนในบิล + คนจ่าย', async ({ page }) => {
@@ -8,19 +8,11 @@ test.describe('หน้าสรุป (summary)', () => {
     await addMember(page, 'แดง');
     await addMember(page, 'ดำ');
 
-    // สร้างบิล + เพิ่มเมนู
-    await page.goto('/bills');
-    await page.waitForLoadState('networkidle');
-    await page.getByPlaceholder(/ชื่อบิล/).fill('บิลข้าวมันไก่');
-    await page.getByText(/สร้างบิล|เพิ่มบิล/).first().click();
-    await expect(page.getByPlaceholder('ชื่อเมนู')).toBeVisible();
-    await page.getByPlaceholder('ชื่อเมนู').fill('ข้าวมันไก่');
-    await page.getByPlaceholder('ราคา').fill('100');
-    await page.getByText('+', { exact: true }).click();
-    await expect(page.getByText('ข้าวมันไก่', { exact: true })).toBeVisible();
-
-    // เลือกคนจ่าย = แดง
-    await page.getByText('แดง').first().click();
+    // สร้างบิล + เพิ่มเมนู + เลือกคนจ่าย = แดง
+    await createBill(page, 'บิลข้าวมันไก่', {
+      payer: 'แดง',
+      items: [{ name: 'ข้าวมันไก่', price: '100' }],
+    });
 
     // ไปหน้าสรุป
     await page.goto('/summary');
@@ -59,15 +51,10 @@ test.describe('หน้าสรุป (summary)', () => {
     await page.waitForLoadState('networkidle');
     await addMember(page, 'แดง');
     await addMember(page, 'ดำ');
-    await page.goto('/bills');
-    await page.waitForLoadState('networkidle');
-    await page.getByPlaceholder(/ชื่อบิล/).fill('บิลหมูกระทะ');
-    await page.getByText(/สร้างบิล|เพิ่มบิล/).first().click();
-    await expect(page.getByPlaceholder('ชื่อเมนู')).toBeVisible();
-    await page.getByPlaceholder('ชื่อเมนู').fill('หมู');
-    await page.getByPlaceholder('ราคา').fill('100');
-    await page.getByText('+', { exact: true }).click();
-    await page.getByText('แดง').first().click();
+    await createBill(page, 'บิลหมูกระทะ', {
+      payer: 'แดง',
+      items: [{ name: 'หมู', price: '100' }],
+    });
 
     // กลับหน้าสรุป → ปุ่มต้อง enable
     await page.goto('/summary');

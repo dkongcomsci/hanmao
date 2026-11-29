@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { addItem, addMember, confirmPopup, createBill, dismissPopup, freshPage, openTab, pickPayer, visibleText } from './helpers';
+import { addItem, addMember, confirmPopup, createBill, dismissPopup, expandBillOptions, freshPage, openBill, openTab, pickPayer, saveBill, visibleText } from './helpers';
 
 /**
  * แก้/ลบบิล + ค่าบริการ/VAT/ส่วนลด ผ่าน UI จริง
@@ -14,14 +14,14 @@ async function setupBill(page: Page, price = '100') {
   await freshPage(page, '/members');
   await addMember(page, 'แดง');
   await addMember(page, 'ดำ');
-  await createBill(page, 'บิลข้าว');
-  await addItem(page, 'ข้าวผัด', price);
-  await pickPayer(page, 'แดง');
+  await createBill(page, 'บิลข้าว', { payer: 'แดง', items: [{ name: 'ข้าวผัด', price }] });
+  await openBill(page, 'บิลข้าว');
+  await expandBillOptions(page);
 }
 
-const service = (page: Page) => page.getByRole('textbox', { name: 'ค่าบริการ เปอร์เซ็นต์' });
-const vat = (page: Page) => page.getByRole('textbox', { name: 'ภาษีมูลค่าเพิ่ม เปอร์เซ็นต์' });
-const discount = (page: Page) => page.getByRole('textbox', { name: 'ส่วนลด บาท' });
+const service = (page: Page) => page.getByRole('textbox', { name: 'ค่าบริการ เปอร์เซ็นต์' }).locator('visible=true');
+const vat = (page: Page) => page.getByRole('textbox', { name: 'ภาษีมูลค่าเพิ่ม เปอร์เซ็นต์' }).locator('visible=true');
+const discount = (page: Page) => page.getByRole('textbox', { name: 'ส่วนลด บาท' }).locator('visible=true');
 
 /**
  * แถวสรุปในหน้าบิล (label ซ้าย + ยอดขวา) — คืน element ของแถวเพื่อเทียบยอดในแถวเดียวกัน
@@ -29,7 +29,7 @@ const discount = (page: Page) => page.getByRole('textbox', { name: 'ส่วน
  * `.last()` เผื่อ label ชนกับที่อื่นบนจอ (ชื่อคนโผล่ทั้ง chip คนจ่าย/ผู้ร่วมบิล/ยอดต่อคน)
  */
 function sumRow(page: Page, label: string) {
-  return page.getByText(label, { exact: true }).last().locator('xpath=..');
+  return page.getByText(label, { exact: true }).locator('visible=true').last().locator('xpath=..');
 }
 
 test.describe('ค่าบริการ / VAT / ส่วนลด ในหน้าบิล', () => {
@@ -67,14 +67,13 @@ test.describe('ค่าบริการ / VAT / ส่วนลด ในห�
     await setupBill(page);
     await openTab(page, 'members');
     await addMember(page, 'เขียว');
-    await openTab(page, 'bills');
-    await page.getByText('บิลข้าว').first().click();
-    await expect(page.getByText('ยอดต่อคนในบิลนี้')).toBeVisible();
+    await openTab(page, 'summary');
+    await expect(visibleText(page, 'แยกตามบิล')).toBeVisible();
 
-    await expect(sumRow(page, 'รวมบิลนี้')).toContainText('฿100.00');
+    await expect(visibleText(page, '฿100.00').locator('visible=true').first()).toBeVisible();
     // คนออกเงิน (แดง) ได้ยอดตรงสัดส่วน, เศษไปตกที่คนอื่น
-    await expect(sumRow(page, 'แดง')).toContainText('฿33.33');
-    await expect(page.getByText('฿33.34')).toHaveCount(1);
+    await expect(visibleText(page, '฿33.33').locator('visible=true').first()).toBeVisible();
+    await expect(visibleText(page, '฿33.34').locator('visible=true').first()).toBeVisible();
   });
 
   test('กรอกค่าติดลบ → เตือน "ใส่ตัวเลขไม่ติดลบ" และยอดไม่เปลี่ยน', async ({ page }) => {
@@ -90,17 +89,21 @@ test.describe('ค่าบริการ / VAT / ส่วนลด ในห�
     await discount(page).fill('300');
     await expect(page.getByText('ยอดรวมติดลบ — ส่วนลดมากกว่ายอดบิล ตรวจตัวเลขอีกครั้ง')).toBeVisible();
     await expect(sumRow(page, 'รวมบิลนี้')).toContainText('-฿200.00');
-    // เครื่องหมายลบอยู่หน้าสัญลักษณ์เงิน (baht() ใน src/ui/index.ts)
-    await expect(sumRow(page, 'แดง')).toContainText('-฿100.00');
+    // เครื่องหมายลบอยู่หน้าสัญลักษณ์เงิน (baht() ใน src/ui/index.ts) — ตรวจยอดต่อคนในหน้าสรุป
+    await saveBill(page, 'summary');
+    await expect(visibleText(page, '-฿100.00').first()).toBeVisible();
   });
 
   test('ค่าบริการที่กรอกไว้ยังอยู่หลัง reload', async ({ page }) => {
     await setupBill(page);
     await service(page).fill('7.5');
     await expect(sumRow(page, 'Service charge')).toContainText('฿7.50');
+    await saveBill(page, 'bills');
+    await openBill(page, 'บิลข้าว');
 
     await page.reload();
     await page.waitForLoadState('networkidle');
+    await expandBillOptions(page);
     await expect(service(page)).toHaveValue('7.5');
     await expect(sumRow(page, 'Service charge')).toContainText('฿7.50');
   });
@@ -109,9 +112,9 @@ test.describe('ค่าบริการ / VAT / ส่วนลด ในห�
 test.describe('แก้ไขบิล', () => {
   test('เปลี่ยนชื่อบิล → ชื่อใหม่โผล่ในรายการบิลและหน้าสรุป', async ({ page }) => {
     await setupBill(page);
-    await page.getByRole('textbox', { name: 'ชื่อบิล' }).fill('บิลข้าวมันไก่');
+    await page.getByPlaceholder('ชื่อบิล', { exact: true }).fill('บิลข้าวมันไก่');
+    await saveBill(page, 'bills');
 
-    await openTab(page, 'bills');
     // การ์ดบิลใช้ aria-label รวมยอด → ยิงด้วย role เพื่อไม่ชนกับข้อความชื่อบิลข้างใน
     await expect(page.getByRole('button', { name: /^บิล บิลข้าวมันไก่ ยอดรวม/ })).toBeVisible();
     await expect(page.getByText('บิลข้าว', { exact: true })).toHaveCount(0);
@@ -123,7 +126,7 @@ test.describe('แก้ไขบิล', () => {
 
   test('ลบชื่อบิลจนว่าง → เตือนให้ตั้งชื่อ (ไม่เงียบ)', async ({ page }) => {
     await setupBill(page);
-    await page.getByRole('textbox', { name: 'ชื่อบิล' }).fill('');
+    await page.getByPlaceholder('ชื่อบิล', { exact: true }).fill('');
     await expect(page.getByText('ยังไม่ได้ตั้งชื่อบิล — ตั้งชื่อไว้จะหาง่ายกว่า')).toBeVisible();
   });
 
@@ -134,23 +137,22 @@ test.describe('แก้ไขบิล', () => {
     await expect(page.getByRole('checkbox', { name: 'ดำ โอนให้ แดง แล้ว' })).toBeVisible();
 
     await openTab(page, 'bills');
-    await page.getByText('บิลข้าว').first().click();
+    await openBill(page, 'บิลข้าว');
+    await expandBillOptions(page);
     await pickPayer(page, 'ดำ');
+    await saveBill(page, 'summary');
 
-    await openTab(page, 'summary');
     // สลับทิศแล้ว: แดงโอนให้ดำ
     await expect(page.getByRole('checkbox', { name: 'แดง โอนให้ ดำ แล้ว' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'ดำ โอนให้ แดง แล้ว' })).toHaveCount(0);
   });
 
-  test('แตะ chip คนออกเงินซ้ำ → ยกเลิกคนจ่าย และบิลหลุดจากสรุป', async ({ page }) => {
+  test('แตะ chip คนออกเงินซ้ำ → ยกเลิกคนจ่าย และบันทึกไม่ได้จนกว่าจะเลือกใหม่', async ({ page }) => {
     await setupBill(page);
     await pickPayer(page, 'แดง'); // แตะซ้ำ = ยกเลิก
     // ข้อความเดียวกันโผล่ทั้งในกล่องเตือนและใน aria-label ของการ์ดบิล → ระบุ bullet ในกล่องเตือน
     await expect(page.getByText('• ต้องเลือกคนออกเงิน')).toBeVisible();
-
-    await openTab(page, 'summary');
-    await expect(page.getByText('⚠️ บิลนี้ยังไม่เข้าสรุป')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'บันทึกบิล' })).toBeDisabled();
   });
 
   test('เลือกผู้ร่วมบิลเฉพาะบางคน → คนที่ไม่ได้เลือกไม่มียอด', async ({ page }) => {
@@ -162,9 +164,7 @@ test.describe('แก้ไขบิล', () => {
       'true',
     );
     await expect(page.getByText('เลือกไว้ 1 คน · แตะซ้ำเพื่อเอาออก')).toBeVisible();
-    await expect(sumRow(page, 'แดง')).toContainText('฿100.00');
-
-    await openTab(page, 'summary');
+    await saveBill(page, 'summary');
     // แดงออกเงินเองและรับผิดชอบเอง → ไม่มีใครต้องโอน
     await expect(
       page.getByText('ไม่มีใครต้องโอน — ทุกคนออกเงินพอดีกับส่วนของตัวเองแล้ว'),
@@ -224,7 +224,7 @@ test.describe('ลบเมนู / ลบบิล', () => {
     await page.getByRole('button', { name: 'ลบบิล บิลข้าว' }).click();
     await dismissPopup(page);
 
-    await expect(page.getByText('ยอดต่อคนในบิลนี้')).toBeVisible();
+    await expect(page.getByPlaceholder('ชื่อบิล', { exact: true })).toBeVisible();
     await expect(sumRow(page, 'รวมบิลนี้')).toContainText('฿100.00');
   });
 

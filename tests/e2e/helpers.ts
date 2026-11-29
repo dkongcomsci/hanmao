@@ -63,16 +63,16 @@ export async function createBill(
   await page.getByRole('button', { name: 'เพิ่มบิลใหม่' }).click();
 
   // ขั้น 1: ชื่อบิล + เลือกคนจ่าย → ถัดไป
-  await page.getByLabel('ชื่อบิล').fill(name);
-  await page.getByRole('button', { name: `คนออกเงิน ${opts.payer}` }).click();
+  await page.getByPlaceholder('เช่น ร้านหมูกระทะ / เบียร์รอบ 2').fill(name);
+  await page.getByRole('button', { name: `คนออกเงิน ${opts.payer}` }).locator('visible=true').click();
   await page.getByRole('button', { name: 'ถัดไป' }).click();
 
   // ขั้น 2: เพิ่มเมนูทีละรายการ
   for (const it of opts.items) {
-    await page.getByLabel('ชื่อเมนู').fill(it.name);
-    await page.getByLabel('ราคาเมนู').fill(it.price);
-    await page.getByRole('button', { name: 'เพิ่มเมนู' }).click();
-    await expect(page.getByText(it.name, { exact: true })).toBeVisible();
+    await page.getByLabel('ชื่อเมนู', { exact: true }).locator('visible=true').fill(it.name);
+    await page.getByLabel('ราคาเมนู', { exact: true }).locator('visible=true').fill(it.price);
+    await page.getByRole('button', { name: 'เพิ่มเมนู' }).locator('visible=true').click();
+    await expect(page.getByText(it.name, { exact: true }).locator('visible=true').first()).toBeVisible();
   }
   await page.getByRole('button', { name: 'สร้างบิล' }).click();
 
@@ -87,7 +87,8 @@ export async function createBill(
  */
 export async function openBill(page: Page, name: string) {
   await page.getByText(name, { exact: true }).first().click();
-  await expect(page.getByLabel('ชื่อบิล')).toBeVisible();
+  await expect(page).toHaveURL(/\/bill\//);
+  await expect(page.getByPlaceholder('ชื่อบิล', { exact: true })).toBeVisible();
 }
 
 /**
@@ -113,10 +114,10 @@ export async function saveBill(page: Page, dest: 'summary' | 'bills' = 'bills') 
 
 /** เพิ่มเมนู 1 รายการในหน้ารายละเอียดบิล (ต้องอยู่หน้า /bill/<id> แล้ว) */
 export async function addItem(page: Page, name: string, price: string) {
-  await page.getByPlaceholder('ชื่อเมนู').fill(name);
-  await page.getByPlaceholder('ราคา').fill(price);
-  await page.getByRole('button', { name: 'เพิ่มเมนู' }).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await page.getByPlaceholder('ชื่อเมนู').locator('visible=true').fill(name);
+  await page.getByPlaceholder('ราคา').locator('visible=true').fill(price);
+  await page.getByRole('button', { name: 'เพิ่มเมนู' }).locator('visible=true').click();
+  await expect(page.getByText(name, { exact: true }).locator('visible=true').first()).toBeVisible();
 }
 
 /**
@@ -124,28 +125,31 @@ export async function addItem(page: Page, name: string, price: string) {
  * ห้ามใช้ getByText(ชื่อ) เพราะชื่อคนโผล่ทั้งใน chip คนจ่าย/ผู้ร่วมบิล/ยอดต่อคน → ชนกัน
  */
 export async function pickPayer(page: Page, name: string) {
-  await page.getByRole('button', { name: `คนออกเงิน ${name}` }).click();
+  await page.locator('#root').getByRole('button', { name: `คนออกเงิน ${name}` }).locator('visible=true').click();
 }
 
 /** เปิด/ปิดสวิตช์ "คนจ่ายเลี้ยง" ของบิล (ต้องเลือกคนจ่ายก่อน ไม่งั้นปุ่ม disabled) */
 export async function toggleTreat(page: Page) {
-  await page.getByRole('switch', { name: 'บิลนี้คนจ่ายเลี้ยง' }).click();
+  await page.getByRole('switch', { name: 'บิลนี้คนจ่ายเลี้ยง' }).locator('visible=true').click();
 }
 
 /**
  * ป้ายของแท็บล่าง (ค่าจาก tabBarAccessibilityLabel ใน app/_layout.tsx)
- * ต้องยิงด้วยชื่อเต็ม ไม่ใช่ regex สั้น ๆ: /สรุป/ ชนทั้ง "สรุปหารเงิน..." และ "ฉัน สรุปเฉพาะของคุณ"
+ * ปัจจุบันเหลือ 3 แท็บหลัก: หน้าหลัก, สรุป/โอน, ของฉัน (members และ bills ถูกซ่อนด้วย href: null)
  */
 export const TABS = {
-  home: 'หน้าแรก ภาพรวมยอดรวม',
-  members: 'สมาชิก จัดการรายชื่อคน',
-  bills: 'บิล รายการบิลทั้งหมด',
-  summary: 'สรุปหารเงิน ยอดต่อคนและการโอน',
-  me: 'ฉัน สรุปเฉพาะของคุณ',
+  home: 'หน้าหลัก',
+  summary: 'สรุป/โอน ยอดต่อคนและการโอน',
+  me: 'ของฉัน สรุปเฉพาะของคุณ',
 } as const;
 
-/** สลับแท็บล่าง (ใช้ชื่อแท็บจาก TABS เพื่อไม่ให้ชนกันเอง) */
-export async function openTab(page: Page, tab: keyof typeof TABS) {
+/** สลับแท็บล่าง (หรือนำทางตรงไปยัง /members, /bills ที่ซ่อนจากแถบแท็บ) */
+export async function openTab(page: Page, tab: keyof typeof TABS | 'members' | 'bills') {
+  if (tab === 'members' || tab === 'bills') {
+    await page.goto(`/${tab}`);
+    await page.waitForLoadState('networkidle');
+    return;
+  }
   await page.getByRole('tab', { name: TABS[tab] }).click();
 }
 

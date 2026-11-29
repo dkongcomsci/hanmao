@@ -42,47 +42,47 @@ const BRIGHT_THRESHOLD = 400;
 
 const themeBtn = (page: Page) => page.getByRole('button', { name: 'สลับธีม' });
 
-test.describe('ธีม: default มืด + สลับ + persist', () => {
-  test('เปิดแอปครั้งแรก → default เป็นธีมมืด (ปุ่มขึ้น 🌙 + พื้นหลังมืด)', async ({ page }) => {
+test.describe('ธีม: default สว่าง + สลับ + persist', () => {
+  test('เปิดแอปครั้งแรก → default เป็นธีมสว่าง (ปุ่มขึ้น ☀️ + พื้นหลังสว่าง)', async ({ page }) => {
     await freshPage(page, '/');
-
-    await expect(themeBtn(page)).toHaveText('🌙');
-    expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
-  });
-
-  test('กดปุ่มสลับ → เปลี่ยนเป็นธีมสว่าง (ปุ่มขึ้น ☀️ + พื้นหลังสว่าง)', async ({ page }) => {
-    await freshPage(page, '/');
-    expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
-
-    await themeBtn(page).click();
 
     await expect(themeBtn(page)).toHaveText('☀️');
     expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
   });
 
-  test('สลับสว่าง → มืด ได้อีกครั้ง (ปุ่มกลับเป็น 🌙 + พื้นหลังมืด)', async ({ page }) => {
+  test('กดปุ่มสลับ → เปลี่ยนเป็นธีมมืด (ปุ่มขึ้น 🌙 + พื้นหลังมืด)', async ({ page }) => {
     await freshPage(page, '/');
+    expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
 
     await themeBtn(page).click();
-    await expect(themeBtn(page)).toHaveText('☀️');
 
-    await themeBtn(page).click();
     await expect(themeBtn(page)).toHaveText('🌙');
     expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
   });
 
-  test('สลับเป็นสว่างแล้ว reload → ธีมยังเป็นสว่าง (persist ข้าม reload)', async ({ page }) => {
+  test('สลับมืด → สว่าง ได้อีกครั้ง (ปุ่มกลับเป็น ☀️ + พื้นหลังสว่าง)', async ({ page }) => {
     await freshPage(page, '/');
 
     await themeBtn(page).click();
+    await expect(themeBtn(page)).toHaveText('🌙');
+
+    await themeBtn(page).click();
     await expect(themeBtn(page)).toHaveText('☀️');
+    expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
+  });
+
+  test('สลับเป็นมืดแล้ว reload → ธีมยังเป็นมืด (persist ข้าม reload)', async ({ page }) => {
+    await freshPage(page, '/');
+
+    await themeBtn(page).click();
+    await expect(themeBtn(page)).toHaveText('🌙');
 
     // reload ตรง ๆ — ห้าม freshPage เพราะจะล้าง localStorage ทำให้ persist ทดสอบไม่ได้
     await page.reload();
     await page.waitForLoadState('networkidle');
 
-    await expect(themeBtn(page)).toHaveText('☀️');
-    expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
+    await expect(themeBtn(page)).toHaveText('🌙');
+    expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
   });
 });
 
@@ -102,11 +102,11 @@ test.describe('ธีม: ปุ่มสลับขึ้นทุกหน้
 
     await openTab(page, 'members');
     await themeBtn(page).click();
-    await expect(themeBtn(page)).toHaveText('☀️');
-    expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
+    await expect(themeBtn(page)).toHaveText('🌙');
+    expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
 
     await openTab(page, 'bills');
-    await expect(themeBtn(page)).toHaveText('☀️');
-    expect(await appBgSum(page)).toBeGreaterThan(BRIGHT_THRESHOLD);
+    await expect(themeBtn(page)).toHaveText('🌙');
+    expect(await appBgSum(page)).toBeLessThan(BRIGHT_THRESHOLD);
   });
 });

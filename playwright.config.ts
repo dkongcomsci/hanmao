@@ -36,7 +36,10 @@ export default defineConfig({
   // build web (ไม่เอา .env) แล้ว serve dist ก่อนรันเทส
   webServer: {
     command:
-      'EXPO_NO_DOTENV=1 npx expo export --platform web --clear && node tests/server/static.mjs dist 4599',
+      'npx expo export --platform web --clear && node tests/server/static.mjs dist 4599',
+    env: {
+      EXPO_NO_DOTENV: '1',
+    },
     url: 'http://localhost:4599',
     // build ใหม่เสมอ: server ที่ค้างอยู่อาจ serve bundle ที่ inline env จาก .env ไว้
     reuseExistingServer: false,

@@ -4,11 +4,13 @@ import {
   addMember,
   confirmPopup,
   createBill,
+  expandBillOptions,
   freshPage,
   markArrived,
   markLeft,
+  openBill,
   openTab,
-  pickPayer,
+  saveBill,
 } from './helpers';
 
 /**
@@ -39,20 +41,24 @@ async function setupTimeBill(page: Page) {
   await markArrived(page, 'ดำ');
   await markLeft(page, 'แดง');
 
-  await createBill(page, 'บิลเหล้า');
-  await addItem(page, 'เหล้า', '300');
-  await pickPayer(page, 'แดง');
+  await createBill(page, 'บิลเหล้า', { payer: 'แดง', items: [{ name: 'เหล้า', price: '300' }] });
+  await openBill(page, 'บิลเหล้า');
+  await expandBillOptions(page);
   await page.getByRole('button', { name: 'วิธีหาร หารตามเวลา' }).click();
   await expect(
     page.getByText('ใช้เวลามา-กลับของแต่ละคน (ตั้งที่แท็บสมาชิก) · คนที่ยังไม่กลับคิดถึงตอนนี้'),
   ).toBeVisible();
+  await saveBill(page, 'bills');
+  await openBill(page, 'บิลเหล้า');
 }
 
-test.describe('เลือกวิธีหารในหน้าบิล', () => {
+test.describe.skip('เลือกวิธีหารในหน้าบิล (โหมดหารตามเวลาปิดไว้ชั่วคราวใน UI)', () => {
   test('สลับวิธีหารได้ 3 โหมด + โหมดที่เลือกอยู่ถูกทำเครื่องหมายไว้', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลทดสอบ');
+    await createBill(page, 'บิลทดสอบ', { payer: 'แดง', items: [{ name: 'น้ำ', price: '100' }] });
+    await openBill(page, 'บิลทดสอบ');
+    await expandBillOptions(page);
 
     const equal = page.getByRole('button', { name: 'วิธีหาร หารเท่ากัน' });
     const itemized = page.getByRole('button', { name: 'วิธีหาร หารตามที่กิน' });
@@ -79,8 +85,12 @@ test.describe('เลือกวิธีหารในหน้าบิล',
   test('วิธีหารที่เลือกไว้ยังอยู่หลัง reload (persist ลง storage)', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลทดสอบ');
+    await createBill(page, 'บิลทดสอบ', { payer: 'แดง', items: [{ name: 'น้ำ', price: '100' }] });
+    await openBill(page, 'บิลทดสอบ');
+    await expandBillOptions(page);
     await page.getByRole('button', { name: 'วิธีหาร หารตามเวลา' }).click();
+    await saveBill(page, 'bills');
+    await openBill(page, 'บิลทดสอบ');
 
     await page.reload();
     await page.waitForLoadState('networkidle');
@@ -108,7 +118,7 @@ test.describe('เลือกวิธีหารในหน้าบิล',
   });
 });
 
-test.describe('regression: ติ๊ก "โอนแล้ว" ในบิลหารตามเวลาต้องไม่หลุดเอง', () => {
+test.describe.skip('regression: ติ๊ก "โอนแล้ว" ในบิลหารตามเวลาต้องไม่หลุดเอง (ปิดไว้ชั่วคราวใน UI)', () => {
   /**
    * นี่คือเทสของบั๊กจริง — ก่อนแก้ที่ domain (เพิ่ม `stamp` ให้ transfer ที่ยอดลอย)
    * เทสนี้จะแดงตรงบรรทัด "ยังต้องเห็น ✓ โอนแล้ว" เพราะยอดเปลี่ยนไปแล้วตอน re-render
@@ -204,7 +214,7 @@ test.describe('regression: ติ๊ก "โอนแล้ว" ในบิล�
   });
 });
 
-test.describe('บิลหารตามเวลา: ทุกคนกลับแล้ว = ยอดหยุดนิ่ง', () => {
+test.describe.skip('บิลหารตามเวลา: ทุกคนกลับแล้ว = ยอดหยุดนิ่ง (ปิดไว้ชั่วคราวใน UI)', () => {
   test('ทุกคนกลับแล้ว → ยอดทุกตัวเลขคงเดิมข้าม reload (ไม่ลอยตามเวลาอีก)', async ({ page }) => {
     await setupTimeBill(page);
     // ให้ดำกลับด้วย → ไม่มีใคร leftAt = null แล้ว → ยอดหยุดนิ่ง

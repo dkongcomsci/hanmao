@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addMember, freshPage } from './helpers';
+import { addMember, createBill, freshPage } from './helpers';
 
 test.describe('แท็บ "ฉัน" (สรุปของฉันคนเดียว)', () => {
   test.beforeEach(async ({ page }) => {
@@ -20,16 +20,10 @@ test.describe('แท็บ "ฉัน" (สรุปของฉันคนเ
     await addMember(page, 'แดง');
     await addMember(page, 'ดำ');
 
-    await page.goto('/bills');
-    await page.waitForLoadState('networkidle');
-    await page.getByPlaceholder(/ชื่อบิล/).fill('บิลข้าวมันไก่');
-    await page.getByText(/สร้างบิล|เพิ่มบิล/).first().click();
-    await expect(page.getByPlaceholder('ชื่อเมนู')).toBeVisible();
-    await page.getByPlaceholder('ชื่อเมนู').fill('ข้าวมันไก่');
-    await page.getByPlaceholder('ราคา').fill('100');
-    await page.getByText('+', { exact: true }).click();
-    await expect(page.getByText('ข้าวมันไก่', { exact: true })).toBeVisible();
-    await page.getByText('แดง').first().click(); // คนจ่าย = แดง
+    await createBill(page, 'บิลข้าวมันไก่', {
+      payer: 'แดง',
+      items: [{ name: 'ข้าวมันไก่', price: '100' }],
+    });
 
     // ไปแท็บฉัน → ยังไม่ได้เลือก → ต้องถามว่าคุณคือใคร
     await page.goto('/me');

@@ -36,22 +36,22 @@ export const darkColors = {
 /** ชนิดของ palette — ทั้ง dark/light ต้องมี key ตรงกันทุกตัว */
 export type Palette = typeof darkColors;
 
-// lightColors = ธีมสว่าง — พื้นสว่าง ตัวอักษรเข้ม
+// lightColors = ธีมสว่าง (Thai fintech / PromptPay Light Mode) — พื้นสว่างสะอาด ตัวอักษรเข้ม
 // primary/food/drink/danger/good ปรับให้เข้มพออ่านออกบนพื้นขาว (contrast ผ่าน)
 // surfaceLight ยังเป็น #ffffff และ onLight ยังเป็นสีเข้ม (พื้น QR ต้องสแกนติด +
 // การ์ด shareCard export เป็นรูปต้องอ่านออกเสมอในทั้งสองธีม — ดู ADR 0004)
 export const lightColors: Palette = {
-  bg: '#f4f6fa',
+  bg: '#f5f7fa',
   card: '#ffffff',
-  cardAlt: '#eef1f6',
-  border: '#d5dae3',
-  text: '#12151b',
-  sub: '#5b6472',
-  primary: '#2563eb',
-  food: '#c85a1b',
-  drink: '#0f857a',
-  danger: '#d92d2d',
-  good: '#1f9d57',
+  cardAlt: '#eef2f6',
+  border: '#e2e8f0',
+  text: '#0f172a',
+  sub: '#475569',
+  primary: '#0f766e',
+  food: '#c2591b',
+  drink: '#0e7490',
+  danger: '#dc2626',
+  good: '#15803d',
   onPrimary: '#ffffff',
   surfaceLight: '#ffffff',
   onLight: '#0b0d10',

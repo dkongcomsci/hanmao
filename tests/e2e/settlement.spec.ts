@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addMember, confirmPopup, freshPage } from './helpers';
+import { addMember, confirmPopup, createBill, freshPage } from './helpers';
 
 /** เตรียม: 2 สมาชิก + 1 บิล 100 บาท จ่ายโดยแดง → ดำติดแดง 50 (1 รายการโอน) */
 async function setupOneTransfer(page: import('@playwright/test').Page) {
@@ -7,17 +7,10 @@ async function setupOneTransfer(page: import('@playwright/test').Page) {
   await addMember(page, 'แดง');
   await addMember(page, 'ดำ');
 
-  await page.goto('/bills');
-  await page.waitForLoadState('networkidle');
-  await page.getByPlaceholder(/ชื่อบิล/).fill('บิลหมูกระทะ');
-  await page.getByText(/สร้างบิล|เพิ่มบิล/).first().click();
-  await expect(page.getByPlaceholder('ชื่อเมนู')).toBeVisible();
-  await page.getByPlaceholder('ชื่อเมนู').fill('หมู');
-  await page.getByPlaceholder('ราคา').fill('100');
-  await page.getByText('+', { exact: true }).click();
-  await expect(page.getByText('หมู', { exact: true })).toBeVisible();
-  // เลือกคนจ่าย = แดง (chip แรกใต้หัวข้อ "ใครออกเงินบิลนี้")
-  await page.getByText('แดง').first().click();
+  await createBill(page, 'บิลหมูกระทะ', {
+    payer: 'แดง',
+    items: [{ name: 'หมู', price: '100' }],
+  });
 }
 
 test.describe('Checklist โอนแล้ว + เคลียร์เมื่อจ่ายครบ', () => {

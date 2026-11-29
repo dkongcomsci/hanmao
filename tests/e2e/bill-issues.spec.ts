@@ -1,5 +1,15 @@
-import { expect, test } from '@playwright/test';
-import { addItem, addMember, createBill, freshPage, pickMe, pickPayer } from './helpers';
+import { Page, expect, test } from '@playwright/test';
+import {
+  addItem,
+  addMember,
+  confirmPopup,
+  createBill,
+  expandBillOptions,
+  freshPage,
+  openBill,
+  pickMe,
+  pickPayer,
+} from './helpers';
 
 /**
  * บิลที่ยังไม่สมบูรณ์ (`billComplete` = false) จะไม่เข้าสรุป — แต่ต้อง **บอกเหตุผลเป็นข้อความไทย**
@@ -11,11 +21,43 @@ import { addItem, addMember, createBill, freshPage, pickMe, pickPayer } from './
  *   - มีเมนูราคา > 0 แต่ยอดรวม <= 0 → 'ยอดรวมต้องมากกว่า 0'
  */
 
+/** สร้างบิลผ่าน wizard แล้วเปิดหน้ารายละเอียด + ล้างคนจ่ายและเมนูเริ่มต้นออก (ได้ draft บิลเปล่า) */
+async function openBlankDraft(page: Page, name: string, payer = 'แดง') {
+  await createBill(page, name, { payer, items: [{ name: 'ชั่วคราว', price: '10' }] });
+  await openBill(page, name);
+  await expandBillOptions(page);
+  await pickPayer(page, payer);
+  await page.getByRole('button', { name: 'ลบเมนู ชั่วคราว' }).click();
+  await confirmPopup(page);
+}
+
+/** สร้างบิลที่มีเมนูจริงแล้วทำให้ไม่มีคนจ่ายใน store (เพิ่มสมาชิกชั่วคราวเป็นคนจ่ายแล้วลบออก) */
+async function createUnpaidPersistedBill(
+  page: Page,
+  name: string,
+  item: { name: string; price: string },
+) {
+  await page.goto('/members');
+  await page.waitForLoadState('networkidle');
+  await addMember(page, 'ชั่วคราว');
+  await createBill(page, name, { payer: 'ชั่วคราว', items: [item] });
+  await page.goto('/members');
+  await page.waitForLoadState('networkidle');
+  await page
+    .locator('div')
+    .filter({ hasText: 'ชั่วคราว' })
+    .filter({ has: page.getByRole('button', { name: 'ลบ', exact: true }) })
+    .last()
+    .getByRole('button', { name: 'ลบ', exact: true })
+    .click();
+  await confirmPopup(page);
+}
+
 test.describe('บิลไม่สมบูรณ์: บอกเหตุผลที่ยังไม่เข้าสรุป (billIssues)', () => {
   test('บิลเปล่า: หน้ารายละเอียดบอกทั้ง 2 เหตุผล', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลเปล่า');
+    await openBlankDraft(page, 'บิลเปล่า');
 
     await expect(page.getByText('บิลนี้ยังไม่เข้าสรุป')).toBeVisible();
     await expect(page.getByText('• ต้องเลือกคนออกเงิน')).toBeVisible();
@@ -25,7 +67,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('มีเมนูแล้วแต่ยังไม่เลือกคนออกเงิน → เหลือเหตุผลเดียว', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลไม่มีคนจ่าย');
+    await openBlankDraft(page, 'บิลไม่มีคนจ่าย');
     await addItem(page, 'ข้าวผัด', '80');
 
     await expect(page.getByText('• ต้องเลือกคนออกเงิน')).toBeVisible();
@@ -35,7 +77,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('เลือกคนออกเงินแล้วแต่ยังไม่มีเมนู → เหลือเหตุผลเดียว', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลไม่มีเมนู');
+    await openBlankDraft(page, 'บิลไม่มีเมนู');
     await pickPayer(page, 'แดง');
 
     await expect(page.getByText('• ต้องมีเมนูอย่างน้อย 1 รายการที่มีราคา')).toBeVisible();
@@ -45,7 +87,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('กรอกครบทั้งสองอย่าง → กล่องเตือนหายไป', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลครบ');
+    await openBlankDraft(page, 'บิลครบ');
     await addItem(page, 'ข้าวผัด', '80');
     await pickPayer(page, 'แดง');
 
@@ -55,8 +97,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('หน้ารายการบิล: ติดป้ายเหตุผลบนการ์ดบิลที่ยังไม่ครบ', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลค้าง');
-    await addItem(page, 'ข้าวผัด', '80');
+    await createUnpaidPersistedBill(page, 'บิลค้าง', { name: 'ข้าวผัด', price: '80' });
 
     await page.goto('/bills');
     await page.waitForLoadState('networkidle');
@@ -70,13 +111,10 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
     await addMember(page, 'ดำ');
 
     // บิลครบ 100฿ (เข้าสรุป)
-    await createBill(page, 'บิลครบ');
-    await addItem(page, 'ข้าวมันไก่', '100');
-    await pickPayer(page, 'แดง');
+    await createBill(page, 'บิลครบ', { payer: 'แดง', items: [{ name: 'ข้าวมันไก่', price: '100' }] });
 
     // บิลไม่ครบ 999฿ (ไม่มีคนจ่าย → ต้องไม่เข้ายอดรวม)
-    await createBill(page, 'บิลค้าง');
-    await addItem(page, 'ของแพง', '999');
+    await createUnpaidPersistedBill(page, 'บิลค้าง', { name: 'ของแพง', price: '999' });
 
     await page.goto('/summary');
     await page.waitForLoadState('networkidle');
@@ -96,8 +134,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
     await addMember(page, 'ดำ');
-    await createBill(page, 'บิลค้าง');
-    await addItem(page, 'ของแพง', '500');
+    await createUnpaidPersistedBill(page, 'บิลค้าง', { name: 'ของแพง', price: '500' });
 
     await page.goto('/summary');
     await page.waitForLoadState('networkidle');
@@ -112,7 +149,7 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('เมนูราคา 0 ไม่นับเป็นเมนูที่มีราคา → ยังไม่เข้าสรุป', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลของแถม');
+    await openBlankDraft(page, 'บิลของแถม');
     await addItem(page, 'น้ำเปล่าฟรี', '0');
     await pickPayer(page, 'แดง');
 
@@ -129,9 +166,9 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลลดเกิน');
-    await addItem(page, 'ข้าวผัด', '80');
-    await pickPayer(page, 'แดง');
+    await createBill(page, 'บิลลดเกิน', { payer: 'แดง', items: [{ name: 'ข้าวผัด', price: '80' }] });
+    await openBill(page, 'บิลลดเกิน');
+    await expandBillOptions(page);
     // ส่วนลด 200 > ยอดเมนู 80 → ยอดรวมติดลบ
     await page.getByRole('textbox', { name: 'ส่วนลด บาท' }).fill('200');
 
@@ -145,9 +182,8 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
   test('เมนูราคาติดลบหักจนยอดเมนูไม่บวก → เหตุผล "ยอดรวมต้องมากกว่า 0"', async ({ page }) => {
     await freshPage(page, '/members');
     await addMember(page, 'แดง');
-    await createBill(page, 'บิลหักกลบ');
-    await addItem(page, 'ข้าวผัด', '80');
-    await pickPayer(page, 'แดง');
+    await createBill(page, 'บิลหักกลบ', { payer: 'แดง', items: [{ name: 'ข้าวผัด', price: '80' }] });
+    await openBill(page, 'บิลหักกลบ');
     // ครบแล้วก่อนใส่เมนูติดลบ
     await expect(page.getByText('บิลนี้ยังไม่เข้าสรุป')).toHaveCount(0);
 
@@ -163,13 +199,10 @@ test.describe('บิลไม่สมบูรณ์: บอกเหตุผ
     await addMember(page, 'ดำ');
 
     // บิลครบ (เข้าสรุป)
-    await createBill(page, 'บิลครบ');
-    await addItem(page, 'ข้าวมันไก่', '100');
-    await pickPayer(page, 'แดง');
+    await createBill(page, 'บิลครบ', { payer: 'แดง', items: [{ name: 'ข้าวมันไก่', price: '100' }] });
 
     // บิลไม่ครบ — ยังไม่มีคนจ่าย
-    await createBill(page, 'บิลค้าง');
-    await addItem(page, 'ของแพง', '999');
+    await createUnpaidPersistedBill(page, 'บิลค้าง', { name: 'ของแพง', price: '999' });
 
     await pickMe(page, 'ดำ');
 
