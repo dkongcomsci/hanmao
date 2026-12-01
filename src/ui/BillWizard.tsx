@@ -147,7 +147,7 @@ export function BillWizard({ visible, onClose }: Readonly<{ visible: boolean; on
                       onChangeText={setItemName}
                       placeholder="ชื่อเมนู"
                       placeholderTextColor={c.sub}
-                      style={[s.input, { flex: 1 }]}
+                      style={[s.input, { flex: 1, minWidth: 0 }]}
                       accessibilityLabel="ชื่อเมนู"
                       onSubmitEditing={addDraftItem}
                     />
@@ -325,7 +325,7 @@ const makeStyles = (c: Palette) =>
     chipActive: { backgroundColor: c.primary, borderColor: c.primary },
     chipText: { color: c.sub, fontSize: 14 },
     chipTextActive: { color: c.onPrimary, fontWeight: '700' },
-    addItemRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+    addItemRow: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
     addSmall: {
       backgroundColor: c.primary,
       borderRadius: 10,

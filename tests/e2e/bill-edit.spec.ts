@@ -241,4 +241,15 @@ test.describe('ลบเมนู / ลบบิล', () => {
     await page.getByRole('button', { name: 'กลับไปหน้าบิลทั้งหมด' }).click();
     await expect(page.getByText('ยังไม่มีบิล')).toBeVisible();
   });
+
+  test('จอมือถือแคบ (360px) → ปุ่ม + เพิ่มเมนูไม่ล้นออกนอกหน้าจอ', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await setupBill(page);
+    const addBtn = page.getByRole('button', { name: 'เพิ่มเมนู' }).locator('visible=true');
+    await expect(addBtn).toBeVisible();
+    const box = await addBtn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  });
 });

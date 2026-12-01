@@ -427,7 +427,7 @@ export default function BillDetail() {
             onChangeText={setItemName}
             placeholder="ชื่อเมนู"
             placeholderTextColor={c.sub}
-            style={[s.input, { flex: 1 }]}
+            style={[s.input, { flex: 1, minWidth: 0 }]}
             accessibilityLabel="ชื่อเมนู"
             onSubmitEditing={addItem}
           />
@@ -904,7 +904,7 @@ const makeStyles = (c: Palette) => StyleSheet.create({
     borderWidth: 1,
     borderColor: c.border,
   },
-  addItemRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  addItemRow: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
   addSmall: {
     backgroundColor: c.primary,
     borderRadius: 10,
