@@ -191,7 +191,7 @@ export default function BillDetail() {
           <Text style={s.cardTitle}>🏪 ข้อมูลพื้นฐาน & คนจ่าย</Text>
           <View style={[s.badgePill, payerName ? s.badgePillPrimary : s.badgePillWarn]}>
             <Text style={[s.badgePillText, payerName ? { color: c.primary } : { color: c.food }]}>
-              {payerName ? `คนจ่าย: ${payerName}` : 'ยังไม่เลือกคนจ่าย'}
+              {payerName ? `ผู้จ่าย: ${payerName}` : 'ยังไม่เลือกคนจ่าย'}
             </Text>
           </View>
         </View>
