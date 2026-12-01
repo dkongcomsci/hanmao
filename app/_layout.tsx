@@ -19,7 +19,7 @@ function BackButton({ c }: Readonly<{ c: Palette }>) {
     <Pressable
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as never))}
       accessibilityRole="button"
-      accessibilityLabel="ย้อนกลับ"
+      accessibilityLabel="กลับหน้าก่อนหน้า"
       style={{
         width: 48,
         height: 48,
