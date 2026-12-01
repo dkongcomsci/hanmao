@@ -168,18 +168,88 @@ export default function BillDetail() {
 
   return (
     <ScrollView style={s.container} contentContainerStyle={s.content}>
-      {/* ชื่อบิล */}
-      <TextInput
-        value={draft.name}
-        onChangeText={(t) => patch({ name: t })}
-        style={s.title}
-        placeholder="ชื่อบิล"
-        placeholderTextColor={c.sub}
-        accessibilityLabel="ชื่อบิล"
-      />
-      {draft.name.trim().length === 0 && (
-        <Text style={s.errorText}>ยังไม่ได้ตั้งชื่อบิล — ตั้งชื่อไว้จะหาง่ายกว่า</Text>
-      )}
+      {/* แบนเนอร์หัวข้อบิล & ยอดสุทธิ */}
+      <View style={s.heroBanner}>
+        <View style={s.heroLeft}>
+          <View style={s.heroIcon}>
+            <Text style={s.heroIconText}>🧾</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.heroEyebrow}>การตั้งค่าสัดส่วน & ยอดชำระ</Text>
+            <Text style={s.heroTitle}>ปรับแต่งบิลให้แฟร์ & เป๊ะ</Text>
+          </View>
+        </View>
+        <View style={s.heroTotalPill}>
+          <Text style={s.heroTotalLabel}>ยอดสุทธิ</Text>
+          <Text style={s.heroTotalValue}>{baht(bd.total)}</Text>
+        </View>
+      </View>
+
+      {/* การ์ดที่ 1: ข้อมูลพื้นฐาน & คนจ่าย */}
+      <View style={s.card}>
+        <View style={s.cardHeader}>
+          <Text style={s.cardTitle}>🏪 ข้อมูลพื้นฐาน & คนจ่าย</Text>
+          <View style={[s.badgePill, payerName ? s.badgePillPrimary : s.badgePillWarn]}>
+            <Text style={[s.badgePillText, payerName ? { color: c.primary } : { color: c.food }]}>
+              {payerName ? `คนจ่าย: ${payerName}` : 'ยังไม่เลือกคนจ่าย'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={s.fieldBlock}>
+          <Text style={s.fieldLabel}>ชื่อบิล</Text>
+          <TextInput
+            value={draft.name}
+            onChangeText={(t) => patch({ name: t })}
+            style={s.title}
+            placeholder="ชื่อบิล"
+            placeholderTextColor={c.sub}
+            accessibilityLabel="ชื่อบิล"
+          />
+          {draft.name.trim().length === 0 && (
+            <Text style={s.errorText}>ยังไม่ได้ตั้งชื่อบิล — ตั้งชื่อไว้จะหาง่ายกว่า</Text>
+          )}
+        </View>
+
+        {/* คนจ่ายบิลนี้ (จำเป็น) */}
+        <View style={s.fieldBlock}>
+          <Text style={s.fieldLabel}>
+            ใครออกเงินบิลนี้ <Text style={s.required}>*</Text>
+          </Text>
+          <View style={s.chips}>
+            {store.state.members.map((m) => {
+              const selected = draft.paidById === m.id;
+              const initial = m.name.trim().charAt(0).toUpperCase() || '?';
+              return (
+                <Pressable
+                  key={m.id}
+                  onPress={() => pickPayer(m.id)}
+                  style={[s.payerChip, selected && s.chipActive]}
+                  {...a11y('button', { selected })}
+                  accessibilityLabel={`คนออกเงิน ${m.name}`}
+                >
+                  <View style={[s.miniAvatar, selected && s.miniAvatarActive]}>
+                    <Text style={[s.miniAvatarText, selected && s.miniAvatarTextActive]}>
+                      {initial}
+                    </Text>
+                  </View>
+                  <Text style={[s.chipText, selected && s.chipTextActive]}>{m.name}</Text>
+                </Pressable>
+              );
+            })}
+            {store.state.members.length === 0 && (
+              <Pressable
+                style={s.linkBtn}
+                onPress={() => router.push('/members' as never)}
+                accessibilityRole="button"
+                accessibilityLabel="ไปหน้าเพิ่มสมาชิก"
+              >
+                <Text style={s.linkBtnText}>ยังไม่มีสมาชิก — แตะเพื่อไปเพิ่ม</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      </View>
 
       {/* ปุ่มย่อ/ขยายตัวเลือกเพิ่มเติม — ค่าเริ่มต้นย่อไว้ โชว์เฉพาะช่องจำเป็น (คนจ่าย + เมนู) */}
       <Pressable
@@ -196,243 +266,247 @@ export default function BillDetail() {
 
       {expanded && (
         <>
-          {/* หมวดบิล — จับคู่กับ consumes ของสมาชิก (อาหาร/เครื่องดื่ม/รวม) */}
-          <Text style={s.section}>หมวดบิล</Text>
-          <View style={s.chips}>
-            {CATS.map((ct) => (
-              <Pressable
-                key={ct}
-                onPress={() => patch({ category: ct })}
-                style={[s.chip, draft.category === ct && s.chipActive]}
-                {...a11y('button', { selected: draft.category === ct })}
-                accessibilityLabel={`หมวดบิล ${categoryLabel[ct]}`}
-              >
-                <Text style={[s.chipText, draft.category === ct && s.chipTextActive]}>
-                  {categoryLabel[ct]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* วิธีหาร */}
-          <Text style={s.section}>วิธีหาร</Text>
-          <View style={s.chips}>
-            {MODES.map((m) => (
-              <Pressable
-                key={m}
-                onPress={() => patch({ splitMode: m })}
-                style={[s.chip, draft.splitMode === m && s.chipActive]}
-                {...a11y('button', { selected: draft.splitMode === m })}
-                accessibilityLabel={`วิธีหาร ${splitModeLabel[m]}`}
-              >
-                <Text style={[s.chipText, draft.splitMode === m && s.chipTextActive]}>
-                  {splitModeLabel[m]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          {draft.splitMode === 'time' && (
-            <Text style={s.hint}>
-              ใช้เวลามา-กลับของแต่ละคน (ตั้งที่แท็บสมาชิก) · คนที่ยังไม่กลับคิดถึงตอนนี้
-            </Text>
-          )}
-
-          {/* บิลเลี้ยง: คนจ่ายรับผิดชอบยอดเต็ม คนอื่นจ่าย 0 */}
-          <Pressable
-            style={[s.treatRow, draft.isTreat && s.treatRowActive]}
-            onPress={() => patch({ isTreat: !draft.isTreat })}
-            disabled={!draft.paidById}
-            {...a11y('switch', { checked: !!draft.isTreat, disabled: !draft.paidById })}
-            accessibilityLabel="บิลนี้คนจ่ายเลี้ยง"
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={[s.treatTitle, !draft.paidById && { opacity: 0.4 }]}>🎁 คนจ่ายเลี้ยง</Text>
-              <Text style={[s.treatDesc, !draft.paidById && { opacity: 0.4 }]}>
-                {payerName ? `${payerName} จ่ายเต็ม คนอื่นไม่ต้องหาร` : 'เลือกคนออกเงินก่อน'}
-              </Text>
+          {/* การ์ดที่ 2: หมวดบิล · วิธีหาร · ผู้ร่วมบิล */}
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Text style={s.cardTitle}>📊 หมวดบิล & วิธีหาร</Text>
+              <View style={[s.badgePill, s.badgePillPrimary]}>
+                <Text style={[s.badgePillText, { color: c.primary }]}>{eligible.length} คน</Text>
+              </View>
             </View>
-            <View style={[s.toggle, draft.isTreat && s.toggleOn]}>
-              <View style={[s.knob, draft.isTreat && s.knobOn]} />
-            </View>
-          </Pressable>
 
-          {/* ใครร่วมบิลนี้ (เผื่อมาทีหลัง/กลับก่อน) */}
-          <Text style={s.section}>ใครร่วมบิลนี้</Text>
-          <Text style={s.hint}>{participantHint}</Text>
-          <View style={s.chips}>
-            {store.state.members.map((m) => {
-              const on = draft.memberIds.includes(m.id);
-              return (
-                <Pressable
-                  key={m.id}
-                  onPress={() =>
-                    patch({
-                      memberIds: on
-                        ? draft.memberIds.filter((x) => x !== m.id)
-                        : [...draft.memberIds, m.id],
-                    })
-                  }
-                  style={[s.chip, on && s.chipActive]}
-                  {...a11y('checkbox', { checked: on })}
-                  accessibilityLabel={`ผู้ร่วมบิล ${m.name}`}
-                >
-                  <Text style={[s.chipText, on && s.chipTextActive]}>{m.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {/* เลือกคนไว้แต่ไม่มีใครเข้าเงื่อนไขหมวดบิล = ยอดจะไปกองที่คนจ่ายคนเดียว ต้องบอกให้รู้ */}
-          {store.state.members.length > 0 && eligible.length === 0 && (
-            <Text style={s.errorText}>
-              ยังไม่มีใครเข้าเงื่อนไขบิลนี้ ({allWord}) — ยอดทั้งบิลจะตกเป็นของคนออกเงินคนเดียว
-            </Text>
-          )}
-
-          {/* ค่าบริการ / vat / ส่วนลด */}
-          <Text style={s.section}>ค่าบริการ & ส่วนลด</Text>
-          <View style={s.chargeRow}>
-            <ChargeInput
-              s={s}
-              c={c}
-              label="Service %"
-              a11yLabel="ค่าบริการ เปอร์เซ็นต์"
-              value={draft.serviceChargePct}
-              onChange={(n) => patch({ serviceChargePct: n })}
-            />
-            <ChargeInput
-              s={s}
-              c={c}
-              label="VAT %"
-              a11yLabel="ภาษีมูลค่าเพิ่ม เปอร์เซ็นต์"
-              value={draft.vatPct}
-              onChange={(n) => patch({ vatPct: n })}
-            />
-            <ChargeInput
-              s={s}
-              c={c}
-              label="ส่วนลด ฿"
-              a11yLabel="ส่วนลด บาท"
-              value={draft.discount}
-              onChange={(n) => patch({ discount: n })}
-            />
-          </View>
-        </>
-      )}
-
-      {/* คนจ่ายบิลนี้ (จำเป็น) */}
-      <Text style={s.section}>
-        ใครออกเงินบิลนี้ <Text style={s.required}>*</Text>
-      </Text>
-      <View style={s.chips}>
-        {store.state.members.map((m) => (
-          <Pressable
-            key={m.id}
-            onPress={() => pickPayer(m.id)}
-            style={[s.chip, draft.paidById === m.id && s.chipActive]}
-            {...a11y('button', { selected: draft.paidById === m.id })}
-            accessibilityLabel={`คนออกเงิน ${m.name}`}
-          >
-            <Text style={[s.chipText, draft.paidById === m.id && s.chipTextActive]}>{m.name}</Text>
-          </Pressable>
-        ))}
-        {store.state.members.length === 0 && (
-          <Pressable
-            style={s.linkBtn}
-            onPress={() => router.push('/members' as never)}
-            accessibilityRole="button"
-            accessibilityLabel="ไปหน้าเพิ่มสมาชิก"
-          >
-            <Text style={s.linkBtnText}>ยังไม่มีสมาชิก — แตะเพื่อไปเพิ่ม</Text>
-          </Pressable>
-        )}
-      </View>
-
-      {/* เมนู (จำเป็น) */}
-      <Text style={s.section}>เมนู</Text>
-      <View style={s.addItemRow}>
-        <TextInput
-          value={itemName}
-          onChangeText={setItemName}
-          placeholder="ชื่อเมนู"
-          placeholderTextColor={c.sub}
-          style={[s.input, { flex: 1 }]}
-          accessibilityLabel="ชื่อเมนู"
-          onSubmitEditing={addItem}
-        />
-        <TextInput
-          value={itemPrice}
-          onChangeText={setItemPrice}
-          placeholder="ราคา"
-          placeholderTextColor={c.sub}
-          keyboardType="numeric"
-          style={[s.input, { width: 90 }]}
-          accessibilityLabel="ราคาเมนู"
-          onSubmitEditing={addItem}
-        />
-        <Pressable
-          style={[s.addSmall, draft.items.length === 0 && s.addSmallHighlight, !canAddItem && s.btnDisabled]}
-          onPress={addItem}
-          disabled={!canAddItem}
-          {...a11y('button', { disabled: !canAddItem })}
-          accessibilityLabel="เพิ่มเมนู"
-          accessibilityHint={canAddItem ? undefined : 'ใส่ชื่อเมนูและราคาก่อนจึงจะเพิ่มได้'}
-        >
-          <Text style={s.addBtnText}>+</Text>
-        </Pressable>
-      </View>
-      {!canAddItem && (itemName.trim().length > 0 || itemPrice.length > 0) && (
-        <Text style={s.errorText}>ต้องใส่ทั้งชื่อเมนูและราคา (ตัวเลข) ก่อนจึงจะเพิ่มได้</Text>
-      )}
-      {draft.items.length === 0 && (
-        <Text style={s.hint}>ยังไม่มีเมนู — ใส่ชื่อเมนูกับราคาด้านบนแล้วกด +</Text>
-      )}
-
-      {draft.items.map((it) => (
-        <View key={it.id} style={s.item}>
-          <View style={s.itemTop}>
-            <Text style={s.itemName}>{it.name}</Text>
-            <Text style={s.itemPrice}>{baht(it.price)}</Text>
-            <Pressable
-              style={s.delBtn}
-              onPress={() => confirmRemove(it.name, () => removeItem(it.id))}
-              accessibilityRole="button"
-              accessibilityLabel={`ลบเมนู ${it.name}`}
-            >
-              <Text style={s.del}>✕</Text>
-            </Pressable>
-          </View>
-          {draft.splitMode === 'itemized' && (
-            <>
-              <Text style={s.hint}>
-                {it.participantIds.length === 0
-                  ? 'ใครกินเมนูนี้ (ไม่เลือก = ทุกคนในบิล)'
-                  : `ใครกินเมนูนี้ · เลือกไว้ ${it.participantIds.length} คน`}
-              </Text>
+            {/* หมวดบิล — จับคู่กับ consumes ของสมาชิก (อาหาร/เครื่องดื่ม/รวม) */}
+            <View style={s.fieldBlock}>
+              <Text style={s.fieldLabel}>หมวดบิล</Text>
               <View style={s.chips}>
-                {eligible.map((m) => {
-                  const on = it.participantIds.includes(m.id);
+                {CATS.map((ct) => (
+                  <Pressable
+                    key={ct}
+                    onPress={() => patch({ category: ct })}
+                    style={[s.chip, draft.category === ct && s.chipActive]}
+                    {...a11y('button', { selected: draft.category === ct })}
+                    accessibilityLabel={`หมวดบิล ${categoryLabel[ct]}`}
+                  >
+                    <Text style={[s.chipText, draft.category === ct && s.chipTextActive]}>
+                      {categoryLabel[ct]}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {/* วิธีหาร (Segmented control) */}
+            <View style={s.fieldBlock}>
+              <Text style={s.fieldLabel}>วิธีหาร</Text>
+              <View style={s.segmentedWrap}>
+                {MODES.map((m) => {
+                  const active = draft.splitMode === m;
                   return (
                     <Pressable
-                      key={m.id}
-                      onPress={() => toggleItemParticipant(it.id, m.id)}
-                      style={[s.chipSmall, on && s.chipActive]}
-                      {...a11y('checkbox', { checked: on })}
-                      accessibilityLabel={`${m.name} กิน ${it.name}`}
+                      key={m}
+                      onPress={() => patch({ splitMode: m })}
+                      style={[s.segmentBtn, active && s.segmentBtnActive]}
+                      {...a11y('button', { selected: active })}
+                      accessibilityLabel={`วิธีหาร ${splitModeLabel[m]}`}
                     >
-                      <Text style={[s.chipText, on && s.chipTextActive, { fontSize: 12 }]}>
-                        {m.name}
+                      <Text style={[s.segmentText, active && s.segmentTextActive]}>
+                        {splitModeLabel[m]}
                       </Text>
                     </Pressable>
                   );
                 })}
-                {eligible.length === 0 && (
-                  <Text style={s.hint}>ยังไม่มีคนเข้าเงื่อนไขบิลนี้ให้เลือก</Text>
-                )}
               </View>
-            </>
-          )}
+              {draft.splitMode === 'time' && (
+                <Text style={s.hint}>
+                  ใช้เวลามา-กลับของแต่ละคน (ตั้งที่แท็บสมาชิก) · คนที่ยังไม่กลับคิดถึงตอนนี้
+                </Text>
+              )}
+            </View>
+
+            {/* บิลเลี้ยง: คนจ่ายรับผิดชอบยอดเต็ม คนอื่นจ่าย 0 */}
+            <Pressable
+              style={[s.treatRow, draft.isTreat && s.treatRowActive]}
+              onPress={() => patch({ isTreat: !draft.isTreat })}
+              disabled={!draft.paidById}
+              {...a11y('switch', { checked: !!draft.isTreat, disabled: !draft.paidById })}
+              accessibilityLabel="บิลนี้คนจ่ายเลี้ยง"
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={[s.treatTitle, !draft.paidById && { opacity: 0.4 }]}>🎁 คนจ่ายเลี้ยง</Text>
+                <Text style={[s.treatDesc, !draft.paidById && { opacity: 0.4 }]}>
+                  {payerName ? `${payerName} จ่ายเต็ม คนอื่นไม่ต้องหาร` : 'เลือกคนออกเงินก่อน'}
+                </Text>
+              </View>
+              <View style={[s.toggle, draft.isTreat && s.toggleOn]}>
+                <View style={[s.knob, draft.isTreat && s.knobOn]} />
+              </View>
+            </Pressable>
+
+            {/* ใครร่วมบิลนี้ (เผื่อมาทีหลัง/กลับก่อน) */}
+            <View style={s.fieldBlock}>
+              <Text style={s.fieldLabel}>ใครร่วมบิลนี้</Text>
+              <Text style={s.hint}>{participantHint}</Text>
+              <View style={s.chips}>
+                {store.state.members.map((m) => {
+                  const on = draft.memberIds.includes(m.id);
+                  return (
+                    <Pressable
+                      key={m.id}
+                      onPress={() =>
+                        patch({
+                          memberIds: on
+                            ? draft.memberIds.filter((x) => x !== m.id)
+                            : [...draft.memberIds, m.id],
+                        })
+                      }
+                      style={[s.chip, on && s.chipActive]}
+                      {...a11y('checkbox', { checked: on })}
+                      accessibilityLabel={`ผู้ร่วมบิล ${m.name}`}
+                    >
+                      <Text style={[s.chipText, on && s.chipTextActive]}>{m.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {/* เลือกคนไว้แต่ไม่มีใครเข้าเงื่อนไขหมวดบิล = ยอดจะไปกองที่คนจ่ายคนเดียว ต้องบอกให้รู้ */}
+              {store.state.members.length > 0 && eligible.length === 0 && (
+                <Text style={s.errorText}>
+                  ยังไม่มีใครเข้าเงื่อนไขบิลนี้ ({allWord}) — ยอดทั้งบิลจะตกเป็นของคนออกเงินคนเดียว
+                </Text>
+              )}
+            </View>
+          </View>
+
+          {/* การ์ดที่ 3: ค่าบริการ / vat / ส่วนลด */}
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Text style={s.cardTitle}>% ค่าบริการ & ส่วนลด</Text>
+            </View>
+            <View style={s.chargeRow}>
+              <ChargeInput
+                s={s}
+                c={c}
+                label="Service %"
+                a11yLabel="ค่าบริการ เปอร์เซ็นต์"
+                value={draft.serviceChargePct}
+                onChange={(n) => patch({ serviceChargePct: n })}
+              />
+              <ChargeInput
+                s={s}
+                c={c}
+                label="VAT %"
+                a11yLabel="ภาษีมูลค่าเพิ่ม เปอร์เซ็นต์"
+                value={draft.vatPct}
+                onChange={(n) => patch({ vatPct: n })}
+              />
+              <ChargeInput
+                s={s}
+                c={c}
+                label="ส่วนลด ฿"
+                a11yLabel="ส่วนลด บาท"
+                value={draft.discount}
+                onChange={(n) => patch({ discount: n })}
+              />
+            </View>
+          </View>
+        </>
+      )}
+
+      {/* การ์ดที่ 4: เมนู (จำเป็น) */}
+      <View style={s.card}>
+        <View style={s.cardHeader}>
+          <Text style={s.cardTitle}>🍽️ เมนู</Text>
+          <View style={s.badgePillNeutral}>
+            <Text style={s.badgePillNeutralText}>{draft.items.length} รายการ</Text>
+          </View>
         </View>
-      ))}
+
+        <View style={s.addItemRow}>
+          <TextInput
+            value={itemName}
+            onChangeText={setItemName}
+            placeholder="ชื่อเมนู"
+            placeholderTextColor={c.sub}
+            style={[s.input, { flex: 1 }]}
+            accessibilityLabel="ชื่อเมนู"
+            onSubmitEditing={addItem}
+          />
+          <TextInput
+            value={itemPrice}
+            onChangeText={setItemPrice}
+            placeholder="ราคา"
+            placeholderTextColor={c.sub}
+            keyboardType="numeric"
+            style={[s.input, { width: 92 }]}
+            accessibilityLabel="ราคาเมนู"
+            onSubmitEditing={addItem}
+          />
+          <Pressable
+            style={[s.addSmall, draft.items.length === 0 && s.addSmallHighlight, !canAddItem && s.btnDisabled]}
+            onPress={addItem}
+            disabled={!canAddItem}
+            {...a11y('button', { disabled: !canAddItem })}
+            accessibilityLabel="เพิ่มเมนู"
+            accessibilityHint={canAddItem ? undefined : 'ใส่ชื่อเมนูและราคาก่อนจึงจะเพิ่มได้'}
+          >
+            <Text style={s.addBtnText}>+</Text>
+          </Pressable>
+        </View>
+
+        {!canAddItem && (itemName.trim().length > 0 || itemPrice.length > 0) && (
+          <Text style={s.errorText}>ต้องใส่ทั้งชื่อเมนูและราคา (ตัวเลข) ก่อนจึงจะเพิ่มได้</Text>
+        )}
+        {draft.items.length === 0 && (
+          <Text style={s.hint}>ยังไม่มีเมนู — ใส่ชื่อเมนูกับราคาด้านบนแล้วกด +</Text>
+        )}
+
+        {draft.items.map((it) => (
+          <View key={it.id} style={s.item}>
+            <View style={s.itemTop}>
+              <Text style={s.itemName}>{it.name}</Text>
+              <Text style={s.itemPrice}>{baht(it.price)}</Text>
+              <Pressable
+                style={s.delBtn}
+                onPress={() => confirmRemove(it.name, () => removeItem(it.id))}
+                accessibilityRole="button"
+                accessibilityLabel={`ลบเมนู ${it.name}`}
+              >
+                <Text style={s.del}>✕</Text>
+              </Pressable>
+            </View>
+            {draft.splitMode === 'itemized' && (
+              <>
+                <Text style={s.hint}>
+                  {it.participantIds.length === 0
+                    ? 'ใครกินเมนูนี้ (ไม่เลือก = ทุกคนในบิล)'
+                    : `ใครกินเมนูนี้ · เลือกไว้ ${it.participantIds.length} คน`}
+                </Text>
+                <View style={s.chips}>
+                  {eligible.map((m) => {
+                    const on = it.participantIds.includes(m.id);
+                    return (
+                      <Pressable
+                        key={m.id}
+                        onPress={() => toggleItemParticipant(it.id, m.id)}
+                        style={[s.chipSmall, on && s.chipActive]}
+                        {...a11y('checkbox', { checked: on })}
+                        accessibilityLabel={`${m.name} กิน ${it.name}`}
+                      >
+                        <Text style={[s.chipText, on && s.chipTextActive, { fontSize: 12 }]}>
+                          {m.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                  {eligible.length === 0 && (
+                    <Text style={s.hint}>ยังไม่มีคนเข้าเงื่อนไขบิลนี้ให้เลือก</Text>
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+        ))}
+      </View>
 
       {/* สรุปบิล */}
       <View style={s.summary}>
@@ -440,6 +514,7 @@ export default function BillDetail() {
         {bd.service > 0 && <SumRow s={s} label="Service charge" value={baht(bd.service)} />}
         {bd.vat > 0 && <SumRow s={s} label="VAT" value={baht(bd.vat)} />}
         {bd.discount > 0 && <SumRow s={s} label="ส่วนลด" value={'-' + baht(bd.discount)} />}
+        <View style={s.sumDivider} />
         <SumRow s={s} label="รวมบิลนี้" value={baht(bd.total)} bold />
       </View>
       {/* ส่วนลดมากกว่ายอดที่ต้องจ่าย = ยอดรวมติดลบ ต้องเตือน ไม่ปล่อยเงียบ */}
@@ -460,32 +535,34 @@ export default function BillDetail() {
       )}
 
       {/* บันทึก: เขียน draft ลง store — กดได้เมื่อมีการแก้ไข + เลือกคนออกเงิน + มีเมนูแล้ว */}
-      <Text style={s.hint}>{canSave ? 'มีการแก้ไขที่ยังไม่บันทึก' : saveBlock}</Text>
-      <Pressable
-        style={[s.saveBill, !canSave && s.btnDisabled]}
-        onPress={save}
-        disabled={!canSave}
-        {...a11y('button', { disabled: !canSave })}
-        accessibilityLabel="บันทึกบิล"
-        accessibilityHint={canSave ? undefined : saveBlock}
-      >
-        <Text style={s.saveBillText}>บันทึก</Text>
-      </Pressable>
+      <View style={s.actionArea}>
+        <Text style={s.hint}>{canSave ? 'มีการแก้ไขที่ยังไม่บันทึก' : saveBlock}</Text>
+        <Pressable
+          style={[s.saveBill, !canSave && s.btnDisabled]}
+          onPress={save}
+          disabled={!canSave}
+          {...a11y('button', { disabled: !canSave })}
+          accessibilityLabel="บันทึกบิล"
+          accessibilityHint={canSave ? undefined : saveBlock}
+        >
+          <Text style={s.saveBillText}>บันทึก</Text>
+        </Pressable>
 
-      <Pressable
-        style={s.deleteBill}
-        onPress={() =>
-          confirmRemove(draft.name || 'บิลนี้', () => {
-            store.removeBill(draft.id);
-            // ใช้ replace เพื่อไม่ให้ย้อนกลับมาหน้าบิลที่ถูกลบแล้ว (เข้าจาก deep link ก็ยังกลับได้)
-            router.replace('/bills' as never);
-          })
-        }
-        accessibilityRole="button"
-        accessibilityLabel={`ลบบิล ${draft.name || 'ไม่มีชื่อ'}`}
-      >
-        <Text style={s.deleteBillText}>ลบบิลนี้</Text>
-      </Pressable>
+        <Pressable
+          style={s.deleteBill}
+          onPress={() =>
+            confirmRemove(draft.name || 'บิลนี้', () => {
+              store.removeBill(draft.id);
+              // ใช้ replace เพื่อไม่ให้ย้อนกลับมาหน้าบิลที่ถูกลบแล้ว (เข้าจาก deep link ก็ยังกลับได้)
+              router.replace('/bills' as never);
+            })
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`ลบบิล ${draft.name || 'ไม่มีชื่อ'}`}
+        >
+          <Text style={s.deleteBillText}>ลบบิลนี้</Text>
+        </Pressable>
+      </View>
 
       {/* popup หลังบันทึกสำเร็จ — เลือกไปหน้าถัดไป (component ในแอป) */}
       <Modal
@@ -594,7 +671,71 @@ function SumRow({
 
 const makeStyles = (c: Palette) => StyleSheet.create({
   container: { flex: 1, backgroundColor: c.bg },
-  content: { padding: 16, gap: 10, paddingBottom: 40 },
+  content: { padding: 16, gap: 14, paddingBottom: 40 },
+  heroBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: `${c.primary}14`,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: `${c.primary}30`,
+  },
+  heroLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  heroIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: c.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroIconText: { fontSize: 18 },
+  heroEyebrow: { color: c.primary, fontSize: 11, fontWeight: '700' },
+  heroTitle: { color: c.text, fontSize: 15, fontWeight: '800', marginTop: 1 },
+  heroTotalPill: {
+    backgroundColor: c.card,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: c.border,
+    alignItems: 'flex-end',
+  },
+  heroTotalLabel: { color: c.sub, fontSize: 10, fontWeight: '700' },
+  heroTotalValue: { color: c.primary, fontSize: 15, fontWeight: '800' },
+  card: {
+    backgroundColor: c.card,
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cardTitle: { color: c.text, fontSize: 16, fontWeight: '700' },
+  badgePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badgePillPrimary: { backgroundColor: `${c.primary}18` },
+  badgePillWarn: { backgroundColor: `${c.food}20` },
+  badgePillText: { fontSize: 12, fontWeight: '700' },
+  badgePillNeutral: {
+    backgroundColor: c.cardAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  badgePillNeutralText: { color: c.text, fontSize: 12, fontWeight: '700' },
+  fieldBlock: { gap: 6 },
+  fieldLabel: { color: c.text, fontSize: 13, fontWeight: '700' },
   emptyBox: { alignItems: 'center', gap: 8, paddingVertical: 48, paddingHorizontal: 24 },
   emptyIcon: { fontSize: 44 },
   emptyTitle: { color: c.text, fontSize: 16, fontWeight: '700' },
@@ -617,31 +758,30 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   delBtn: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   title: {
     color: c.text,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
-    backgroundColor: c.card,
+    backgroundColor: c.cardAlt,
     borderRadius: 12,
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderWidth: 1,
     borderColor: c.border,
   },
-  section: { color: c.text, fontSize: 16, fontWeight: '700', marginTop: 12 },
   required: { color: c.danger, fontWeight: '800' },
   expandToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    backgroundColor: c.cardAlt,
-    borderRadius: 12,
+    backgroundColor: c.card,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: c.border,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    marginTop: 12,
-    minHeight: 44,
+    minHeight: 46,
   },
-  expandToggleText: { color: c.text, fontSize: 14, fontWeight: '700', flex: 1 },
+  expandToggleText: { color: c.text, fontSize: 13, fontWeight: '700', flex: 1 },
   expandChevron: { color: c.sub, fontSize: 12 },
   hint: { color: c.sub, fontSize: 12 },
   warnBox: {
@@ -654,18 +794,39 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   },
   warnTitle: { color: c.food, fontSize: 14, fontWeight: '800' },
   warnText: { color: c.sub, fontSize: 13, lineHeight: 19 },
+  segmentedWrap: {
+    flexDirection: 'row',
+    backgroundColor: c.cardAlt,
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  segmentBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: c.primary,
+  },
+  segmentText: { color: c.sub, fontSize: 13, fontWeight: '600' },
+  segmentTextActive: { color: c.onPrimary, fontWeight: '700' },
   treatRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: c.card,
+    backgroundColor: `${c.good}12`,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: c.border,
-    padding: 14,
-    marginTop: 4,
+    borderColor: `${c.good}33`,
+    padding: 12,
   },
-  treatRowActive: { borderColor: c.primary },
+  treatRowActive: { borderColor: c.primary, backgroundColor: `${c.primary}15` },
   treatTitle: { color: c.text, fontSize: 15, fontWeight: '700' },
   treatDesc: { color: c.sub, fontSize: 12, marginTop: 2 },
   toggle: {
@@ -685,33 +846,63 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: c.card,
+    borderRadius: 999,
+    backgroundColor: c.cardAlt,
     borderWidth: 1,
     borderColor: c.border,
     minHeight: 40,
     justifyContent: 'center',
   },
-  chipSmall: {
+  payerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 16,
+    borderRadius: 12,
+    backgroundColor: c.cardAlt,
+    borderWidth: 1,
+    borderColor: c.border,
+    minHeight: 44,
+  },
+  miniAvatar: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     backgroundColor: c.card,
     borderWidth: 1,
     borderColor: c.border,
-    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniAvatarActive: {
+    backgroundColor: `${c.onPrimary}28`,
+    borderColor: `${c.onPrimary}60`,
+  },
+  miniAvatarText: { color: c.text, fontSize: 12, fontWeight: '700' },
+  miniAvatarTextActive: { color: c.onPrimary },
+  chipSmall: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: c.card,
+    borderWidth: 1,
+    borderColor: c.border,
+    minHeight: 36,
     justifyContent: 'center',
   },
   chipActive: { backgroundColor: c.primary, borderColor: c.primary },
-  chipText: { color: c.sub, fontSize: 14 },
+  chipText: { color: c.sub, fontSize: 14, fontWeight: '600' },
   chipTextActive: { color: c.onPrimary, fontWeight: '700' },
   input: {
     backgroundColor: c.cardAlt,
     color: c.text,
     borderRadius: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
+    borderWidth: 1,
+    borderColor: c.border,
   },
   addItemRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   addSmall: {
@@ -728,39 +919,43 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   addSmallHighlight: { borderColor: c.food },
   addBtnText: { color: c.onPrimary, fontWeight: '800', fontSize: 22 },
   item: {
-    backgroundColor: c.card,
+    backgroundColor: c.cardAlt,
     borderRadius: 12,
     padding: 12,
-    gap: 6,
+    gap: 8,
     borderWidth: 1,
     borderColor: c.border,
   },
   itemTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  itemName: { color: c.text, fontSize: 16, fontWeight: '600', flex: 1 },
-  itemPrice: { color: c.text, fontSize: 16 },
+  itemName: { color: c.text, fontSize: 15, fontWeight: '700', flex: 1 },
+  itemPrice: { color: c.text, fontSize: 15, fontWeight: '700' },
   del: { color: c.danger, fontSize: 18, paddingHorizontal: 4 },
   chargeRow: { flexDirection: 'row', gap: 8 },
-  chargeLabel: { color: c.sub, fontSize: 12, marginBottom: 4 },
+  chargeLabel: { color: c.sub, fontSize: 12, fontWeight: '600', marginBottom: 4 },
   summary: {
     backgroundColor: c.card,
-    borderRadius: 12,
-    padding: 14,
-    gap: 6,
+    borderRadius: 16,
+    padding: 16,
+    gap: 8,
     borderWidth: 1,
     borderColor: c.border,
-    marginTop: 8,
   },
-  sumRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  sumDivider: {
+    height: 1,
+    backgroundColor: c.border,
+    marginVertical: 2,
+  },
+  sumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sumLabel: { color: c.sub, fontSize: 14 },
-  sumValue: { color: c.text, fontSize: 14 },
+  sumValue: { color: c.text, fontSize: 14, fontWeight: '600' },
   sumBold: { color: c.text, fontWeight: '800', fontSize: 16 },
+  actionArea: { gap: 8, marginTop: 4 },
   saveBill: {
-    marginTop: 16,
     backgroundColor: c.primary,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 50,
     justifyContent: 'center',
   },
   saveBillText: { color: c.onPrimary, fontWeight: '800', fontSize: 16 },
@@ -803,12 +998,13 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   },
   modalSecondaryText: { color: c.text, fontWeight: '700', fontSize: 16 },
   deleteBill: {
-    marginTop: 24,
     borderWidth: 1,
     borderColor: c.danger,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 12,
     alignItems: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
   },
   deleteBillText: { color: c.danger, fontWeight: '700' },
 });

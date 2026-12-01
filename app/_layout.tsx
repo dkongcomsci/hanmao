@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ColorValue, Pressable, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,6 +10,27 @@ import { StoreProvider } from '../src/data/store';
 /** ไอคอน tab แบบ emoji (ไม่ต้องพึ่ง vector-icons) — เทียบ active/inactive จาก palette ปัจจุบัน */
 function TabIcon({ icon, color, sub }: Readonly<{ icon: string; color: ColorValue; sub: string }>) {
   return <Text style={{ fontSize: 22, color, opacity: color === sub ? 0.7 : 1 }}>{icon}</Text>;
+}
+
+/** ปุ่มย้อนกลับบน header (ทุกหน้ายกเว้นหน้าแรก) — กดแล้วย้อนกลับหรือกลับหน้าแรก */
+function BackButton({ c }: Readonly<{ c: Palette }>) {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/' as never))}
+      accessibilityRole="button"
+      accessibilityLabel="ย้อนกลับ"
+      style={{
+        width: 48,
+        height: 48,
+        marginLeft: 4,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ fontSize: 22, color: c.text, fontWeight: '700' }}>←</Text>
+    </Pressable>
+  );
 }
 
 /** ปุ่มสลับธีมบน header (ขึ้นทุกหน้า) — กดครั้งเดียวสลับ light↔dark */
@@ -49,6 +70,7 @@ function Layout() {
           headerStyle: { backgroundColor: c.card },
           headerTintColor: c.text,
           headerTitleStyle: { fontWeight: '800' },
+          headerLeft: () => <BackButton c={c} />,
           headerRight: () => <ThemeToggle c={c} theme={theme} toggleTheme={toggleTheme} />,
           sceneStyle: { backgroundColor: c.bg },
           tabBarStyle: {
@@ -67,6 +89,7 @@ function Layout() {
           name="index"
           options={{
             title: 'หารเมา',
+            headerLeft: () => null,
             tabBarLabel: 'หน้าหลัก',
             tabBarIcon: ({ color }) => <TabIcon icon="🏠" color={color} sub={c.sub} />,
             tabBarAccessibilityLabel: 'หน้าหลัก',
