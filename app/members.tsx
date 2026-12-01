@@ -447,7 +447,7 @@ const makeStyles = (c: Palette) => StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 16,
     minHeight: 40,
     borderWidth: 1,
     borderColor: c.border,

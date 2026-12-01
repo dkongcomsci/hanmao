@@ -1,6 +1,7 @@
 import { Tabs, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ColorValue, Pressable, Text } from 'react-native';
+import { useEffect } from 'react';
+import { ColorValue, Platform, Pressable, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Palette } from '../src/ui';
 import { PopupHost } from '../src/ui/PopupHost';
@@ -140,6 +141,18 @@ function Layout() {
 }
 
 export default function RootLayout() {
+  // ล็อก zoom บน mobile web กันเบราว์เซอร์ซูมจอเพี้ยนตอนแตะช่องกรอกข้อความ
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'viewport';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no';
+  }, []);
+
   return (
     <SafeAreaProvider>
       <StoreProvider>
